@@ -1,0 +1,64 @@
+name: Android ARM64 smoke APK
+
+on:
+  push:
+    branches:
+      - agent/T-ANDROID-001
+    paths:
+      - "android/**"
+      - ".github/workflows/android-arm64-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    name: Build Android ARM64 debug APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install pinned Android components
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build debug APK
+        working-directory: android
+        run: gradle --no-daemon :app:assembleDebug
+
+      - name: Verify ARM64 native library
+        working-directory: android
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$APK"
+          echo "Configured ABI: arm64-v8a"
+          unzip -l "$APK" | grep -F "lib/arm64-v8a/libdon_android_smoke.so"
+          if unzip -Z1 "$APK" | grep -E '^lib/[^/]+/libdon_android_smoke\.so$' | grep -v '^lib/arm64-v8a/'; then
+            echo "Unexpected native ABI found"
+            exit 1
+          fi
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: don-android-arm64-smoke-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
