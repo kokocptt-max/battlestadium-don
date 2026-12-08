@@ -408,3 +408,26 @@ Java_com_kokocptt_don_MainActivity_nativeProbeRunner(JNIEnv* env, jobject) {
     __android_log_print(found ? ANDROID_LOG_INFO : ANDROID_LOG_ERROR, kLogTag, "%s", message);
     return env->NewStringUTF(message);
 }
+
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_kokocptt_don_RuntimeActivity_nativeRuntimeStart(JNIEnv*, jobject) {
+    g_active.store(true, std::memory_order_release);
+    __android_log_print(ANDROID_LOG_INFO, kLogTag, "Runtime overlay active");
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_kokocptt_don_RuntimeActivity_nativeRuntimeStop(JNIEnv*, jobject) {
+    g_active.store(false, std::memory_order_release);
+    ClearInput();
+    __android_log_print(ANDROID_LOG_INFO, kLogTag, "Runtime overlay inactive");
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_kokocptt_don_RuntimeActivity_nativeRuntimeInput(JNIEnv*, jobject, jfloat x, jfloat y, jint buttons) {
+    if (!g_active.load(std::memory_order_acquire)) {
+        ClearInput();
+        return;
+    }
+    g_axis_x.store(ClampAxis(x), std::memory_order_relaxed);
+    g_axis_y.store(ClampAxis(y), std::memory_order_relaxed);
+    g_buttons.store(buttons & kFaceButtonMask, std::memory_order_relaxed);
+}
