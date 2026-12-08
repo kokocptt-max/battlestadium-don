@@ -108,3 +108,10 @@ A dedicated workflow configures the pinned PS2Recomp revision after applying thi
 The runtime, IOP, and Android entry runner all compiled and linked successfully for `arm64-v8a`. The first workflow attempt failed only because the verification step called `llvm-readelf` from PATH; the tool is shipped inside the pinned Android NDK. The verification now invokes the NDK's explicit `llvm-readelf` path and checks that it exists before use.
 
 The host-shell workflow also encountered Maven Central HTTP 429 rate limiting while resolving Gradle dependencies. Its build step now limits Gradle workers and retries the same build up to three times with a delay. This is a repository rate-limit mitigation, not a source-code workaround. Both workflows must pass on the new commit before this correction is considered verified.
+
+
+## T-ANDROID-018: runtime library packaging milestone (in progress)
+
+The runtime artifact and the Android host APK are now connected at the build-pipeline level. The combined workflow rebuilds the pinned ARM64 runner, transfers it between jobs as a CI artifact, stages `libps2EntryRunner.so` plus the matching NDK `libc++_shared.so` under Android's ARM64 JNI library directory, and builds one APK containing the host, VU interpreter, and PS2 entry runner.
+
+Important boundary: this milestone packages the runner into the same APK; it does **not** yet launch the runner. The app's launcher remains the Java `MainActivity`, while the PS2 runner exports `ANativeActivity_onCreate` and expects the Android NativeActivity lifecycle. A later milestone must implement and test the NativeActivity launch/lifecycle handoff, connect the touch state to the runtime's actual pad API, and validate graphics/audio. No game ELF, ISO, generated game functions, or private assets are uploaded to CI.

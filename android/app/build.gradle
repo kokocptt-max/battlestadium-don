@@ -10,8 +10,8 @@ android {
         applicationId "com.kokocptt.don"
         minSdk 24
         targetSdk 28
-        versionCode 4
-        versionName "0.4.0-android-input"
+        versionCode 5
+        versionName "0.5.0-runtime-bundled"
 
         ndk {
             abiFilters "arm64-v8a"
@@ -28,6 +28,13 @@ android {
                     arguments "-DDON_ANDROID_WITH_VU_INTERPRETER=OFF"
                 }
             }
+        }
+    }
+
+    sourceSets {
+        main {
+            // CI places the independently-built PS2 runner and its NDK C++ runtime here.
+            jniLibs.srcDirs = ["src/main/jniLibs"]
         }
     }
 
