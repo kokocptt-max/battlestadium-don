@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <dlfcn.h>
+#include <string>
 
 namespace {
 constexpr char kLogTag[] = "DON-Android";
@@ -69,4 +71,30 @@ Java_com_kokocptt_don_MainActivity_nativeStatus(JNIEnv* env, jobject) {
         "Android ARM64 host loaded. Touch state is exposed through the native input API; "
         "PS2 runtime and GS renderer are not integrated yet.";
     return env->NewStringUTF(status);
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_kokocptt_don_MainActivity_nativeProbeRunner(JNIEnv* env, jobject) {
+    // Load-only probe: never call the runner's main() from the Android UI thread.
+    dlerror();
+    void* handle = dlopen("libps2EntryRunner.so", RTLD_NOW | RTLD_LOCAL);
+    if (handle == nullptr) {
+        const char* error = dlerror();
+        const std::string message = std::string("PS2 runner load failed: ") +
+                                    (error != nullptr ? error : "unknown linker error");
+        __android_log_print(ANDROID_LOG_ERROR, kLogTag, "%s", message.c_str());
+        return env->NewStringUTF(message.c_str());
+    }
+
+    dlerror();
+    void* entry = dlsym(handle, "main");
+    const char* symbol_error = dlerror();
+    const bool found = entry != nullptr && symbol_error == nullptr;
+    dlclose(handle);
+
+    const char* message = found
+        ? "PS2 runner loaded; main entry found. Runner is not started yet."
+        : "PS2 runner loaded, but exported main entry was not found.";
+    __android_log_print(found ? ANDROID_LOG_INFO : ANDROID_LOG_ERROR, kLogTag, "%s", message);
+    return env->NewStringUTF(message);
 }
