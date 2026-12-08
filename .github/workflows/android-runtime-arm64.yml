@@ -1,0 +1,76 @@
+name: Android ARM64 PS2 runtime compile check
+
+on:
+  push:
+    branches:
+      - agent/T-ANDROID-004
+    paths:
+      - "patches/ps2recomp/**"
+      - "tools/setup/fetch_ps2recomp.sh"
+      - ".github/workflows/android-runtime-arm64.yml"
+      - "android/PORTING_STATUS.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-runtime:
+    name: Build PS2Recomp runtime and IOP for Android ARM64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v4
+
+      - name: Fetch pinned and patched PS2Recomp
+        run: bash tools/setup/fetch_ps2recomp.sh
+
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install pinned Android NDK and CMake
+        run: sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - name: Configure Android ARM64 runtime
+        run: |
+          cmake -S third_party/PS2Recomp -B build/android-ps2-runtime -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/27.2.12479018/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-24 \
+            -DANDROID_STL=c++_shared \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DPS2X_BUILD_RECOMP=OFF \
+            -DPS2X_BUILD_ANALYZER=OFF \
+            -DPS2X_BUILD_TEST=OFF \
+            -DPS2X_BUILD_STUDIO=OFF \
+            -DPS2X_ENABLE_DEBUG_UI=OFF \
+            -DPS2X_ENABLE_RUNNER_PCH=OFF \
+            -DPS2X_ENABLE_SCCACHE=OFF \
+            -DPS2X_ENABLE_RUNTIME_LOGS=OFF \
+            -DPS2X_ENABLE_AGRESSIVE_LOGS=OFF \
+            -DPS2X_ENABLE_IOP_RPC_TRACE=OFF \
+            -DPS2X_ENABLE_FFMPEG=OFF
+
+      - name: Build runtime, IOP, and Android entry runner
+        run: cmake --build build/android-ps2-runtime --parallel 2 --target ps2_runtime ps2_iop ps2EntryRunner
+
+      - name: Verify ARM64 shared runner and static runtime libraries
+        run: |
+          test -f build/android-ps2-runtime/ps2xRuntime/libps2EntryRunner.so
+          find build/android-ps2-runtime -type f \( -name 'libps2_runtime.a' -o -name 'libps2_iop.a' \) -print -quit | grep -q .
+          file build/android-ps2-runtime/ps2xRuntime/libps2EntryRunner.so
+          llvm-readelf -h build/android-ps2-runtime/ps2xRuntime/libps2EntryRunner.so | grep -E 'Machine:.*AArch64'
+
+      - name: Upload Android runtime libraries
+        uses: actions/upload-artifact@v4
+        with:
+          name: don-ps2-runtime-arm64-libraries
+          path: |
+            build/android-ps2-runtime/ps2xRuntime/libps2EntryRunner.so
+            build/android-ps2-runtime/ps2xIOP/libps2_iop.a
+            build/android-ps2-runtime/ps2xRuntime/libps2_runtime.a
+          if-no-files-found: error
+          retention-days: 7

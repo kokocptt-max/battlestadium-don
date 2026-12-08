@@ -40,7 +40,7 @@ The root build expects generated game source lists and `ps2_recompiled_functions
 ## Required implementation sequence
 
 1. **VU interpreter ARM64:** the interpreter-only library now compiles and links with the Android NDK and is packaged in the APK. A runtime self-test using known VU instruction vectors is still required.
-2. **Android runtime target (next):** build the PS2Recomp runtime for ARM64 without desktop executable, x86 microVU, or PC-only host sources. Keep the existing PC build flags and behavior unchanged.
+2. **Android runtime target:** a dedicated CI compile check now configures the pinned, project-patched PS2Recomp tree with the Android NDK and builds ps2_runtime, ps2_iop, and the upstream Android shared entry runner. This validates the ARM64 runtime libraries independently; it does not yet link them into this app's Activity or game module.
 3. **Android host loop:** implement native Activity/window lifecycle and connect the touch/gamepad input adapter to the runtime's actual pad interface.
 4. **GS Android surface:** add and test the Android Vulkan surface backend, resize and surface recreation, then verify rendered frames on a real Android device.
 5. **SPU2 audio:** connect the SPU2 output stream to Android audio and verify lifecycle and latency.
@@ -96,3 +96,8 @@ This is a source-level implementation design only. No Android interpreter librar
 ### Verified follow-up: native input contract
 
 T-ANDROID-016 adds a stable C ABI snapshot for Android touch input. The API reports normalized left-stick axes, the A/B/X/Y bitmask, and whether the Activity lifecycle is active. It clamps invalid/out-of-range axes and reports neutral input while paused. The Java touch view now preserves other active fingers when one pointer is released. This does not yet call the PS2 runtime's pad interface.
+
+
+### Runtime ARM64 build validation (T-ANDROID-017)
+
+A dedicated workflow configures the pinned PS2Recomp revision after applying this repository's patch series, disables desktop-only tools/UI and FFmpeg, then builds the runtime, IOP library, and Android native entry runner for arm64-v8a / API 24. It verifies the shared runner is AArch64 and uploads the libraries for inspection. This is a compile/link milestone only: it does not package the runner into the app, connect Android touch input to PS2 pad state, or load the owner's private generated game module.
