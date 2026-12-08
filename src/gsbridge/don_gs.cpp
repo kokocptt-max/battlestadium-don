@@ -142,6 +142,10 @@ std::optional<WindowInfo> MakeWindow(const DonGsConfig& cfg)
 			wi.type = WindowInfo::Type::Win32;
 			wi.window_handle = cfg.native_window;
 			break;
+		case DON_GS_WINDOW_ANDROID:
+			wi.type = WindowInfo::Type::Android;
+			wi.window_handle = cfg.native_window;
+			break;
 		default:
 			return std::nullopt;
 	}
@@ -158,13 +162,13 @@ std::string ValidateConfig(const DonGsConfig& cfg)
 		return "invalid renderer " + std::to_string(cfg.renderer) + " (0 = Vulkan, 1 = software)";
 	if (cfg.upscale < 1 || cfg.upscale > kMaxUpscale)
 		return "invalid upscale " + std::to_string(cfg.upscale) + " (valid 1.." + std::to_string(kMaxUpscale) + ")";
-	if (cfg.window_type < DON_GS_WINDOW_NONE || cfg.window_type > DON_GS_WINDOW_WIN32)
+	if (cfg.window_type < DON_GS_WINDOW_NONE || cfg.window_type > DON_GS_WINDOW_ANDROID)
 		return "invalid window_type " + std::to_string(cfg.window_type);
 	if (cfg.window_type != DON_GS_WINDOW_NONE)
 	{
 		if (!cfg.native_window)
 			return "window_type is set but native_window is NULL";
-		if (cfg.window_type != DON_GS_WINDOW_WIN32 && !cfg.native_display)
+		if (cfg.window_type != DON_GS_WINDOW_WIN32 && cfg.window_type != DON_GS_WINDOW_ANDROID && !cfg.native_display)
 			return "X11 and Wayland windows need native_display";
 		if (cfg.width <= 0 || cfg.height <= 0)
 			return "window width and height must be positive";
