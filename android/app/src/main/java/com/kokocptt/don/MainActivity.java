@@ -137,7 +137,7 @@ public final class MainActivity extends Activity {
             return;
         }
         try {
-            Intent intent = new Intent(this, android.app.NativeActivity.class);
+            Intent intent = new Intent(this, RuntimeActivity.class);
             startActivity(intent);
         } catch (Exception error) {
             statusView.setText("Gagal membuka NativeActivity: " + error.getMessage());
