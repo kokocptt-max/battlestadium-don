@@ -69,7 +69,7 @@ jobs:
           test -x "$READELF"
           "$READELF" -h "$RUNNER" | grep -E 'Machine:.*AArch64'
           # The upstream Android runner exposes the standard C main entry, not NativeActivity.
-          "$READELF" --dyn-syms "$RUNNER" | grep -E '[[:space:]]main
+          "$READELF" --wide --dyn-syms "$RUNNER" | grep -E '[[:space:]]main
       - name: Upload Android runtime libraries
         uses: actions/upload-artifact@v4
         with:
@@ -161,7 +161,7 @@ jobs:
           unzip -Z1 "$APK" | grep -Fx "lib/arm64-v8a/libc++_shared.so"
           unzip -p "$APK" "lib/arm64-v8a/libps2EntryRunner.so" > /tmp/libps2EntryRunner.so
           "$READELF" -h /tmp/libps2EntryRunner.so | grep -E 'Machine:.*AArch64'
-          "$READELF" --dyn-syms /tmp/libps2EntryRunner.so | grep -E '[[:space:]]main
+          "$READELF" --wide --dyn-syms /tmp/libps2EntryRunner.so | grep -E '[[:space:]]main
       - name: Upload combined Android APK
         uses: actions/upload-artifact@v4
         with:
@@ -171,7 +171,7 @@ jobs:
           retention-days: 7
 
           # Raylib Android requires NativeActivity to enter android_main and invoke main().
-          "$READELF" --dyn-syms "$RUNNER" | grep -E '[[:space:]]ANativeActivity_onCreate
+          "$READELF" --wide --dyn-syms "$RUNNER" | grep -E '[[:space:]]ANativeActivity_onCreate
       - name: Upload Android runtime libraries
         uses: actions/upload-artifact@v4
         with:
@@ -263,7 +263,7 @@ jobs:
           unzip -Z1 "$APK" | grep -Fx "lib/arm64-v8a/libc++_shared.so"
           unzip -p "$APK" "lib/arm64-v8a/libps2EntryRunner.so" > /tmp/libps2EntryRunner.so
           "$READELF" -h /tmp/libps2EntryRunner.so | grep -E 'Machine:.*AArch64'
-          "$READELF" --dyn-syms /tmp/libps2EntryRunner.so | grep -E '[[:space:]]main$'
+          "$READELF" --wide --dyn-syms /tmp/libps2EntryRunner.so | grep -E '[[:space:]]main$'
 
       - name: Upload combined Android APK
         uses: actions/upload-artifact@v4
@@ -365,7 +365,7 @@ jobs:
           unzip -Z1 "$APK" | grep -Fx "lib/arm64-v8a/libc++_shared.so"
           unzip -p "$APK" "lib/arm64-v8a/libps2EntryRunner.so" > /tmp/libps2EntryRunner.so
           "$READELF" -h /tmp/libps2EntryRunner.so | grep -E 'Machine:.*AArch64'
-          "$READELF" --dyn-syms /tmp/libps2EntryRunner.so | grep -E '[[:space:]]main$'
+          "$READELF" --wide --dyn-syms /tmp/libps2EntryRunner.so | grep -E '[[:space:]]main$'
 
       - name: Upload combined Android APK
         uses: actions/upload-artifact@v4
@@ -375,7 +375,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-          "$READELF" --dyn-syms /tmp/libps2EntryRunner.so | grep -E '[[:space:]]ANativeActivity_onCreate
+          "$READELF" --wide --dyn-syms /tmp/libps2EntryRunner.so | grep -E '[[:space:]]ANativeActivity_onCreate
       - name: Upload combined Android APK
         uses: actions/upload-artifact@v4
         with:
@@ -385,7 +385,7 @@ jobs:
           retention-days: 7
 
           # Raylib Android requires NativeActivity to enter android_main and invoke main().
-          "$READELF" --dyn-syms "$RUNNER" | grep -E '[[:space:]]ANativeActivity_onCreate
+          "$READELF" --wide --dyn-syms "$RUNNER" | grep -E '[[:space:]]ANativeActivity_onCreate
       - name: Upload Android runtime libraries
         uses: actions/upload-artifact@v4
         with:
@@ -477,7 +477,7 @@ jobs:
           unzip -Z1 "$APK" | grep -Fx "lib/arm64-v8a/libc++_shared.so"
           unzip -p "$APK" "lib/arm64-v8a/libps2EntryRunner.so" > /tmp/libps2EntryRunner.so
           "$READELF" -h /tmp/libps2EntryRunner.so | grep -E 'Machine:.*AArch64'
-          "$READELF" --dyn-syms /tmp/libps2EntryRunner.so | grep -E '[[:space:]]main$'
+          "$READELF" --wide --dyn-syms /tmp/libps2EntryRunner.so | grep -E '[[:space:]]main$'
 
       - name: Upload combined Android APK
         uses: actions/upload-artifact@v4
@@ -579,7 +579,7 @@ jobs:
           unzip -Z1 "$APK" | grep -Fx "lib/arm64-v8a/libc++_shared.so"
           unzip -p "$APK" "lib/arm64-v8a/libps2EntryRunner.so" > /tmp/libps2EntryRunner.so
           "$READELF" -h /tmp/libps2EntryRunner.so | grep -E 'Machine:.*AArch64'
-          "$READELF" --dyn-syms /tmp/libps2EntryRunner.so | grep -E '[[:space:]]main$'
+          "$READELF" --wide --dyn-syms /tmp/libps2EntryRunner.so | grep -E '[[:space:]]main$'
 
       - name: Upload combined Android APK
         uses: actions/upload-artifact@v4
@@ -599,7 +599,7 @@ jobs:
           retention-days: 7
 
           # Raylib Android requires NativeActivity to enter android_main and invoke main().
-          "$READELF" --dyn-syms "$RUNNER" | grep -E '[[:space:]]ANativeActivity_onCreate
+          "$READELF" --wide --dyn-syms "$RUNNER" | grep -E '[[:space:]]ANativeActivity_onCreate
       - name: Upload Android runtime libraries
         uses: actions/upload-artifact@v4
         with:
@@ -691,7 +691,7 @@ jobs:
           unzip -Z1 "$APK" | grep -Fx "lib/arm64-v8a/libc++_shared.so"
           unzip -p "$APK" "lib/arm64-v8a/libps2EntryRunner.so" > /tmp/libps2EntryRunner.so
           "$READELF" -h /tmp/libps2EntryRunner.so | grep -E 'Machine:.*AArch64'
-          "$READELF" --dyn-syms /tmp/libps2EntryRunner.so | grep -E '[[:space:]]main$'
+          "$READELF" --wide --dyn-syms /tmp/libps2EntryRunner.so | grep -E '[[:space:]]main$'
 
       - name: Upload combined Android APK
         uses: actions/upload-artifact@v4
@@ -793,7 +793,7 @@ jobs:
           unzip -Z1 "$APK" | grep -Fx "lib/arm64-v8a/libc++_shared.so"
           unzip -p "$APK" "lib/arm64-v8a/libps2EntryRunner.so" > /tmp/libps2EntryRunner.so
           "$READELF" -h /tmp/libps2EntryRunner.so | grep -E 'Machine:.*AArch64'
-          "$READELF" --dyn-syms /tmp/libps2EntryRunner.so | grep -E '[[:space:]]main$'
+          "$READELF" --wide --dyn-syms /tmp/libps2EntryRunner.so | grep -E '[[:space:]]main$'
 
       - name: Upload combined Android APK
         uses: actions/upload-artifact@v4
