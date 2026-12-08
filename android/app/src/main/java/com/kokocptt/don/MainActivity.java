@@ -16,6 +16,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 /**
@@ -65,16 +66,29 @@ public final class MainActivity extends Activity {
         title.setElevation(dp(8));
         root.addView(title, titleParams);
 
+        ScrollView statusScroll = new ScrollView(this);
+        statusScroll.setFillViewport(false);
+        statusScroll.setClipToPadding(false);
+        statusScroll.setVerticalScrollBarEnabled(true);
+        statusScroll.setBackgroundColor(0xCC172536);
+        statusScroll.setPadding(dp(12), dp(8), dp(12), dp(8));
+        FrameLayout.LayoutParams statusParams = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, dp(116), Gravity.TOP);
+        statusParams.leftMargin = dp(16);
+        statusParams.rightMargin = dp(16);
+        statusParams.topMargin = dp(52);
+        statusScroll.setElevation(dp(8));
+
         statusView = new TextView(this);
         statusView.setText(nativeStatus() + "\n" + nativeProbeRunner());
-        statusView.setTextColor(Color.rgb(178, 204, 225));
+        statusView.setTextColor(Color.rgb(218, 230, 242));
         statusView.setTextSize(12);
-        statusView.setGravity(Gravity.CENTER);
-        FrameLayout.LayoutParams statusParams = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, dp(64), Gravity.TOP);
-        statusParams.topMargin = dp(46);
-        statusView.setElevation(dp(8));
-        root.addView(statusView, statusParams);
+        statusView.setGravity(Gravity.TOP | Gravity.START);
+        statusView.setLineSpacing(dp(2), 1.0f);
+        statusView.setTextIsSelectable(true);
+        statusScroll.addView(statusView, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
+        root.addView(statusScroll, statusParams);
 
         isoButton = new Button(this);
         isoButton.setText("PILIH ISO PS2");
@@ -82,7 +96,7 @@ public final class MainActivity extends Activity {
         isoButton.setOnClickListener(view -> openIsoPicker());
         FrameLayout.LayoutParams isoParams = new FrameLayout.LayoutParams(
                 dp(220), dp(48), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        isoParams.topMargin = dp(116);
+        isoParams.topMargin = dp(176);
         isoButton.setElevation(dp(12));
         root.addView(isoButton, isoParams);
 
