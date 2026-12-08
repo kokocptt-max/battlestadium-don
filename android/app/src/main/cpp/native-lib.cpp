@@ -11,6 +11,10 @@
 #include <cstdint>
 #include <cstring>
 #include <dlfcn.h>
+#include <cerrno>
+#include <cstdio>
+#include <fcntl.h>
+#include <sys/stat.h>
 #include <string>
 #include <unistd.h>
 
@@ -170,6 +174,148 @@ std::string InspectPs2Iso(int fd) {
            boot_name + "\nFile boot terdeteksi (" + std::to_string(boot_elf.size) +
            " byte). Runtime belum menjalankan game.";
 }
+
+
+bool ResolveBootElf(int fd, IsoEntry* boot_elf, std::string* boot_name) {
+    constexpr size_t kSector = 2048;
+    std::array<unsigned char, kSector> pvd{};
+    if (!ReadAt(fd, pvd.data(), pvd.size(), static_cast<off_t>(16 * kSector)) ||
+        pvd[0] != 1 || std::memcmp(pvd.data() + 1, "CD001", 5) != 0 || pvd[6] != 1)
+        return false;
+    const uint32_t root_extent = ReadLe32(pvd.data() + 158);
+    const uint32_t root_size = ReadLe32(pvd.data() + 166);
+    if (root_extent == 0 || root_size == 0 || root_size > 16U * 1024U * 1024U)
+        return false;
+    IsoEntry system_cnf{};
+    if (!FindRootEntry(fd, root_extent, root_size, "SYSTEM.CNF", &system_cnf) ||
+        system_cnf.directory || system_cnf.size == 0 || system_cnf.size > 4096)
+        return false;
+    std::array<char, 4097> config{};
+    if (!ReadAt(fd, config.data(), system_cnf.size,
+                static_cast<off_t>(system_cnf.extent) * kSector))
+        return false;
+    const std::string config_text(config.data(), system_cnf.size);
+    size_t line_start = 0;
+    while (line_start < config_text.size()) {
+        const size_t line_end = config_text.find_first_of("\r\n", line_start);
+        const std::string line = config_text.substr(line_start,
+            line_end == std::string::npos ? std::string::npos : line_end - line_start);
+        const size_t equals = line.find('=');
+        if (equals != std::string::npos) {
+            std::string key = line.substr(0, equals);
+            key.erase(std::remove_if(key.begin(), key.end(),
+                [](unsigned char ch) { return std::isspace(ch) != 0; }), key.end());
+            std::transform(key.begin(), key.end(), key.begin(),
+                [](unsigned char ch) { return static_cast<char>(std::toupper(ch)); });
+            if (key == "BOOT2") {
+                std::string value = line.substr(equals + 1);
+                const size_t slash = value.find_last_of("\\/");
+                value = value.substr(slash == std::string::npos ? 0 : slash + 1);
+                value.erase(std::remove_if(value.begin(), value.end(),
+                    [](unsigned char ch) { return std::isspace(ch) != 0; }), value.end());
+                *boot_name = NormalizeIsoName(value);
+                break;
+            }
+        }
+        if (line_end == std::string::npos) break;
+        line_start = line_end + 1;
+    }
+    if (boot_name->empty()) return false;
+    // Only allow a plain ISO filename; never let disc metadata escape filesDir.
+    for (unsigned char ch : *boot_name) {
+        if (!(std::isalnum(ch) || ch == '_' || ch == '-' || ch == '.')) return false;
+    }
+    return FindRootEntry(fd, root_extent, root_size, *boot_name, boot_elf) &&
+           !boot_elf->directory && boot_elf->size >= 52 &&
+           boot_elf->size <= 512U * 1024U * 1024U;
+}
+
+bool ValidatePs2Elf(int fd, const IsoEntry& entry) {
+    std::array<unsigned char, 52> header{};
+    const uint64_t base = static_cast<uint64_t>(entry.extent) * 2048U;
+    if (base > static_cast<uint64_t>(INT64_MAX) ||
+        !ReadAt(fd, header.data(), header.size(), static_cast<off_t>(base)))
+        return false;
+    if (header[0] != 0x7f || header[1] != 'E' || header[2] != 'L' || header[3] != 'F' ||
+        header[4] != 1 || header[5] != 1 || header[6] != 1 ||
+        header[16] != 2 || header[17] != 0 ||
+        header[18] != 8 || header[19] != 0)
+        return false;
+    const uint32_t phoff = ReadLe32(header.data() + 28);
+    const uint16_t ehsize = static_cast<uint16_t>(header[40] | (header[41] << 8U));
+    const uint16_t phentsize = static_cast<uint16_t>(header[42] | (header[43] << 8U));
+    const uint16_t phnum = static_cast<uint16_t>(header[44] | (header[45] << 8U));
+    if (ehsize < 52 || phentsize < 32 || phnum == 0 || phnum > 128) return false;
+    const uint64_t table_end = static_cast<uint64_t>(phoff) +
+                               static_cast<uint64_t>(phentsize) * phnum;
+    if (table_end > entry.size) return false;
+    std::vector<unsigned char> table(static_cast<size_t>(phentsize) * phnum);
+    if (!ReadAt(fd, table.data(), table.size(),
+                static_cast<off_t>(base + phoff))) return false;
+    for (uint16_t i = 0; i < phnum; ++i) {
+        const unsigned char* ph = table.data() + static_cast<size_t>(i) * phentsize;
+        if (ReadLe32(ph) != 1) continue; // PT_LOAD
+        const uint32_t file_offset = ReadLe32(ph + 4);
+        const uint32_t file_size = ReadLe32(ph + 16);
+        if (static_cast<uint64_t>(file_offset) + file_size > entry.size) return false;
+    }
+    return true;
+}
+
+std::string ExtractPs2BootElf(int fd, const std::string& files_dir) {
+    IsoEntry boot{};
+    std::string boot_name;
+    if (!ResolveBootElf(fd, &boot, &boot_name))
+        return "Ekstraksi gagal: file BOOT2 tidak ditemukan atau ukuran tidak valid.";
+    if (!ValidatePs2Elf(fd, boot))
+        return "File BOOT2 ditemukan, tetapi header bukan ELF32 little-endian MIPS yang valid.";
+
+    const uint64_t source_offset = static_cast<uint64_t>(boot.extent) * 2048U;
+    if (source_offset > static_cast<uint64_t>(INT64_MAX) ||
+        source_offset + boot.size > static_cast<uint64_t>(INT64_MAX))
+        return "Ekstraksi gagal: offset ISO melampaui batas aman.";
+
+    const std::string final_path = files_dir + "/" + boot_name;
+    const std::string temp_path = final_path + ".part";
+    const int output = open(temp_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+    if (output < 0)
+        return "Gagal membuat file ELF internal: " + std::string(std::strerror(errno));
+
+    std::array<unsigned char, 64 * 1024> buffer{};
+    uint32_t copied = 0;
+    bool ok = true;
+    while (copied < boot.size) {
+        const size_t amount = std::min<size_t>(buffer.size(), boot.size - copied);
+        if (!ReadAt(fd, buffer.data(), amount,
+                    static_cast<off_t>(source_offset + copied))) {
+            ok = false;
+            break;
+        }
+        size_t written = 0;
+        while (written < amount) {
+            const ssize_t n = write(output, buffer.data() + written, amount - written);
+            if (n < 0 && errno == EINTR) continue;
+            if (n <= 0) { ok = false; break; }
+            written += static_cast<size_t>(n);
+        }
+        if (!ok) break;
+        copied += static_cast<uint32_t>(amount);
+    }
+    if (ok && fsync(output) != 0) ok = false;
+    if (close(output) != 0) ok = false;
+    if (!ok || copied != boot.size) {
+        unlink(temp_path.c_str());
+        return "Ekstraksi ELF gagal saat menyalin data ISO.";
+    }
+    if (rename(temp_path.c_str(), final_path.c_str()) != 0) {
+        const std::string error = std::strerror(errno);
+        unlink(temp_path.c_str());
+        return "Gagal menyimpan ELF internal: " + error;
+    }
+    return "ELF PS2 berhasil diekstrak dan divalidasi.\nFile: " + final_path +
+           "\nUkuran: " + std::to_string(boot.size) + " byte.\nRuntime belum menjalankan game.";
+}
+
 }  // namespace
 
 extern "C" int don_android_get_input(DonAndroidInputState* out_state) {
@@ -211,6 +357,18 @@ Java_com_kokocptt_don_MainActivity_nativeSetInput(JNIEnv*, jobject, jfloat x, jf
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_kokocptt_don_MainActivity_nativeInspectIso(JNIEnv* env, jobject, jint fd) {
     const std::string result = InspectPs2Iso(fd);
+    __android_log_print(ANDROID_LOG_INFO, kLogTag, "%s", result.c_str());
+    return env->NewStringUTF(result.c_str());
+}
+
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_kokocptt_don_MainActivity_nativeExtractBootElf(JNIEnv* env, jobject, jint fd, jstring directory) {
+    if (directory == nullptr) return env->NewStringUTF("Direktori internal aplikasi tidak tersedia.");
+    const char* path = env->GetStringUTFChars(directory, nullptr);
+    if (path == nullptr) return env->NewStringUTF("Gagal membaca direktori internal aplikasi.");
+    const std::string result = ExtractPs2BootElf(fd, path);
+    env->ReleaseStringUTFChars(directory, path);
     __android_log_print(ANDROID_LOG_INFO, kLogTag, "%s", result.c_str());
     return env->NewStringUTF(result.c_str());
 }
