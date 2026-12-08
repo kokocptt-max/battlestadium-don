@@ -20,6 +20,7 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import android.widget.Button;
+import android.widget.ProgressBar;
 import android.widget.FrameLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -51,6 +52,8 @@ public final class MainActivity extends Activity {
     private TextView statusView;
     private Button isoButton;
     private Button runButton;
+    private ProgressBar importProgress;
+    private TextView progressLabel;
     private static final String BOOT_ELF_NAME = "SLPS_256.75";
 
     @Override
@@ -98,6 +101,29 @@ public final class MainActivity extends Activity {
         statusScroll.addView(statusView, new ScrollView.LayoutParams(
                 ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
         root.addView(statusScroll, statusParams);
+
+        progressLabel = new TextView(this);
+        progressLabel.setTextColor(Color.rgb(218, 230, 242));
+        progressLabel.setTextSize(13);
+        progressLabel.setGravity(Gravity.CENTER);
+        progressLabel.setVisibility(View.GONE);
+        FrameLayout.LayoutParams progressLabelParams = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, dp(28), Gravity.TOP);
+        progressLabelParams.leftMargin = dp(24);
+        progressLabelParams.rightMargin = dp(24);
+        progressLabelParams.topMargin = dp(292);
+        root.addView(progressLabel, progressLabelParams);
+
+        importProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        importProgress.setMax(100);
+        importProgress.setProgress(0);
+        importProgress.setVisibility(View.GONE);
+        FrameLayout.LayoutParams progressParams = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, dp(8), Gravity.TOP);
+        progressParams.leftMargin = dp(24);
+        progressParams.rightMargin = dp(24);
+        progressParams.topMargin = dp(322);
+        root.addView(importProgress, progressParams);
 
         isoButton = new Button(this);
         isoButton.setText("PILIH ISO PS2");
@@ -184,6 +210,8 @@ public final class MainActivity extends Activity {
         File temp = new File(target.getParentFile(), ISO_FILE_NAME + ".part");
         try {
             long copied = 0L;
+            final long totalBytes = queryDisplaySize(sourceUri);
+            int lastProgress = 0;
             try (InputStream input = getContentResolver().openInputStream(sourceUri);
                  OutputStream output = new FileOutputStream(temp, false)) {
                 if (input == null) throw new java.io.IOException("File ISO tidak dapat dibuka.");
@@ -192,11 +220,23 @@ public final class MainActivity extends Activity {
                 while ((count = input.read(buffer)) != -1) {
                     output.write(buffer, 0, count);
                     copied += count;
+                    if (totalBytes > 0L) {
+                        int percent = (int) Math.min(95L, (copied * 95L) / totalBytes);
+                        if (percent > lastProgress) {
+                            lastProgress = percent;
+                            updateImportProgress(percent, "Menyalin ISO");
+                        }
+                    } else if (copied > 0L && lastProgress == 0) {
+                        lastProgress = 1;
+                        updateImportProgress(1, "Menyalin ISO (ukuran sumber tidak diketahui)");
+                    }
                 }
+                updateImportProgress(96, "Memeriksa struktur ISO");
                 output.flush();
                 ((FileOutputStream) output).getFD().sync();
             }
             if (copied < 2048L) throw new java.io.IOException("File terlalu kecil untuk ISO PS2.");
+            updateImportProgress(97, "Memvalidasi file boot PS2");
             String report;
             try (android.os.ParcelFileDescriptor descriptor =
                          android.os.ParcelFileDescriptor.open(temp, android.os.ParcelFileDescriptor.MODE_READ_ONLY)) {
@@ -211,6 +251,7 @@ public final class MainActivity extends Activity {
             }
             if (target.exists() && !target.delete()) throw new java.io.IOException("Tidak dapat mengganti ISO lama.");
             if (!temp.renameTo(target)) throw new java.io.IOException("Gagal menyimpan ISO hasil impor.");
+            updateImportProgress(100, "Ekstraksi selesai");
             String name = queryDisplayName(sourceUri);
             getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
                     .putString(PREF_ISO_NAME, name)
@@ -223,6 +264,25 @@ public final class MainActivity extends Activity {
             temp.delete();
             showImportResult("Impor ISO gagal: " + error.getMessage());
         }
+    }
+
+
+    private long queryDisplaySize(Uri uri) {
+        try (Cursor cursor = getContentResolver().query(uri,
+                new String[]{OpenableColumns.SIZE}, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int index = cursor.getColumnIndex(OpenableColumns.SIZE);
+                if (index >= 0 && !cursor.isNull(index)) return cursor.getLong(index);
+            }
+        } catch (Exception ignored) { }
+        return -1L;
+    }
+
+    private void updateImportProgress(int percent, String stage) {
+        runOnUiThread(() -> {
+            if (importProgress != null) importProgress.setProgress(percent);
+            if (progressLabel != null) progressLabel.setText(stage + ": " + percent + "%");
+        });
     }
 
     private String queryDisplayName(Uri uri) {
@@ -245,6 +305,11 @@ public final class MainActivity extends Activity {
     private void showImportResult(String message) {
         runOnUiThread(() -> {
             isoButton.setEnabled(true);
+            if (message.startsWith("Impor ISO gagal:")) {
+                progressLabel.setText("Impor gagal");
+            } else {
+                progressLabel.setText("Ekstraksi selesai: 100%");
+            }
             statusView.setText(message);
             refreshRunButton();
             isoButton.setText(new File(getFilesDir(), GAME_DIR_NAME + "/" + ISO_FILE_NAME).isFile()
