@@ -59,8 +59,6 @@ set(DON_COMMON_SRCS
   "${P2}/common/Timer.cpp"
   "${P3}/fmt/src/format.cc"
 )
-# Android bionic exposes lockf() when the XSI feature-test level is enabled.
-set_source_files_properties("${P2}/common/FileSystem.cpp" PROPERTIES COMPILE_DEFINITIONS "_XOPEN_SOURCE=700")
 
 add_library(don_vu_interpreter SHARED
   "${CMAKE_CURRENT_LIST_DIR}/../don_vu_interpreter.cpp"
