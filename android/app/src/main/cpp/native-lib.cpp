@@ -17,6 +17,8 @@
 #include <sys/stat.h>
 #include <string>
 #include <unistd.h>
+#include <vector>
+#include <climits>
 
 namespace {
 constexpr char kLogTag[] = "DON-Android";
