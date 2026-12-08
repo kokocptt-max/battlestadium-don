@@ -67,7 +67,7 @@ add_library(don_vu_interpreter SHARED
 )
 target_compile_features(don_vu_interpreter PRIVATE cxx_std_20)
 target_compile_definitions(don_vu_interpreter PRIVATE __POSIX__ FMT_USE_EXCEPTIONS=0 FMT_USE_RTTI=0)
-target_compile_options(don_vu_interpreter PRIVATE -fno-exceptions -fno-rtti -fno-strict-aliasing -ffp-contract=off)
+target_compile_options(don_vu_interpreter PRIVATE -fno-exceptions -fno-rtti -fno-strict-aliasing -ffp-contract=off "-include" "${VU_PREFIX}")
 target_include_directories(don_vu_interpreter SYSTEM PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/.."
   "${CMAKE_CURRENT_LIST_DIR}/../shim"
