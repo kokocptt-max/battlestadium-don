@@ -45,3 +45,33 @@ target_include_directories(don_vu_interpreter_objects SYSTEM PRIVATE
   "${P3}/fmt/include"
   "${P3}/fast_float/include"
 )
+
+# ARM64-only API wrapper and reduced interpreter shims; desktop libdon_vu is untouched.
+set(DON_COMMON_SRCS
+  "${P2}/common/AlignedMalloc.cpp"
+  "${P2}/common/Assertions.cpp"
+  "${P2}/common/Console.cpp"
+  "${P2}/common/Error.cpp"
+  "${P2}/common/FileSystem.cpp"
+  "${P2}/common/Perf.cpp"
+  "${P2}/common/StringUtil.cpp"
+  "${P2}/common/SmallString.cpp"
+  "${P2}/common/Timer.cpp"
+  "${P3}/fmt/src/format.cc"
+)
+add_library(don_vu_interpreter SHARED
+  "${CMAKE_CURRENT_LIST_DIR}/../don_vu_interpreter.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/don_vu_interpreter_shims.cpp"
+  ${DON_COMMON_SRCS}
+  $<TARGET_OBJECTS:don_vu_interpreter_objects>
+)
+target_compile_features(don_vu_interpreter PRIVATE cxx_std_20)
+target_compile_definitions(don_vu_interpreter PRIVATE __POSIX__ FMT_USE_EXCEPTIONS=0 FMT_USE_RTTI=0)
+target_compile_options(don_vu_interpreter PRIVATE -fno-exceptions -fno-rtti -fno-strict-aliasing -ffp-contract=off)
+target_include_directories(don_vu_interpreter SYSTEM PRIVATE
+  "${CMAKE_CURRENT_LIST_DIR}/.."
+  "${CMAKE_CURRENT_LIST_DIR}/../shim"
+  "${P2SRC}" "${P2}" "${P3}/include" "${P3}/fmt/include" "${P3}/fast_float/include"
+)
+target_link_libraries(don_vu_interpreter PRIVATE log android)
+set_target_properties(don_vu_interpreter PROPERTIES OUTPUT_NAME don_vu_interpreter)

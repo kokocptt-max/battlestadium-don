@@ -41,5 +41,5 @@ jobs:
             -DANDROID_PLATFORM=android-23 \
             -DDON_PCSX2_SOURCE_DIR="$GITHUB_WORKSPACE/third_party/pcsx2"
 
-      - name: Compile interpreter translation units
+      - name: Compile and link ARM64 interpreter library
         run: cmake --build build/android-vu-interpreter --parallel 2
