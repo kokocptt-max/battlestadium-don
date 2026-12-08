@@ -32,7 +32,7 @@ Relevant source observations:
 
 1. `platforms/android/README.md` documents Gradle APK builds.
 2. `platforms/android/app/src/main/cpp/CMakeLists.txt` is an Android-specific CMake entry point. It adds the root `common` and `pcsx2` source trees, then links `PCSX2` into the Android `emucore` JNI shared library.
-3. The Android CMake entry point explicitly notes that its wiring had not yet been compiled against a real Android NDK at the time of the source comment. The repository also contains GitHub Actions Android APK build jobs. Therefore, the workflow and actual successful build status must be checked at the exact pinned commit before relying on it.
+3. The Android CMake entry point still contains a comment saying its wiring had not yet been compiled against a real Android NDK. However, the exact reviewed commit `fbecbf74de3d52caf1224b9bc3bbda25ae6d45a7` has a successful GitHub Actions run: workflow `Build All Platforms`, run #1192, run ID `47981317698`. Its `Android APK` job completed successfully, including the `Install NDK + CMake`, `Build release APK` and `Upload APK` steps. The CI result is stronger evidence than the stale source comment; it establishes that this pinned revision can produce an Android APK in its own project.
 4. `platforms/android/app/src/main/cpp/native-lib.cpp` includes Android native-window APIs and maintains an `ANativeWindow*` for the GS thread.
 5. `common/WindowInfo.h` includes `WindowInfo::Type::Android`.
 6. `cmake/BuildParameters.cmake` contains an ARM64 architecture branch; the Android-specific copy configures `arm64-v8a` baseline compiler flags and Android platform definitions.
@@ -89,3 +89,14 @@ Sources reviewed:
 - ARMSX2 Android native CMake entry point: https://github.com/ARMSX2/ARMSX2/blob/master/platforms/android/app/src/main/cpp/CMakeLists.txt
 - ARMSX2 Android host: https://github.com/ARMSX2/ARMSX2/blob/master/platforms/android/app/src/main/cpp/native-lib.cpp
 - Play! core documentation: https://docs.libretro.com/library/play/
+
+
+## Verified Android CI evidence
+
+- Source commit: `fbecbf74de3d52caf1224b9bc3bbda25ae6d45a7`
+- Workflow: `Build All Platforms`, run #1192
+- Run: https://github.com/ARMSX2/ARMSX2/actions/runs/47981317698
+- Android job: `Android APK`, completed with conclusion `success`
+- Successful steps included Android SDK setup, NDK + CMake installation, shaderc dependency fetch, Rust Android target installation, `./gradlew :app:assembleRelease`, and APK artifact upload.
+
+This proves the ARMSX2 application itself built for Android at that commit. It does **not** prove that this project's `don_gs` bridge, PS2Recomp-generated game runtime, or Battle Stadium D.O.N game data can be integrated or run. Those remain separate gates.
