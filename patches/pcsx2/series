@@ -6,3 +6,4 @@
 0006-per-process-gs-mem.patch
 0007-aligned-malloc-size-multiple-of-alignment.patch
 0008-texture-replacements-serial-override.patch
+0009-android-vulkan-native-window.patch
