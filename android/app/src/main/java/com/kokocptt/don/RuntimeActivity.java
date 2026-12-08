@@ -64,7 +64,7 @@ public final class RuntimeActivity extends Activity implements SurfaceHolder.Cal
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(48)));
 
         surfaceStatus = new TextView(this);
-        surfaceStatus.setText("Menunggu Android Surface...\\nGS renderer belum terhubung; layar ini hanya menguji handoff native window.");
+        surfaceStatus.setText("Menunggu Android Surface...\nGS renderer belum terhubung; layar ini hanya menguji handoff native window.");
         surfaceStatus.setTextColor(Color.rgb(218, 230, 242));
         surfaceStatus.setTextSize(15);
         surfaceStatus.setGravity(Gravity.CENTER);
@@ -131,7 +131,7 @@ public final class RuntimeActivity extends Activity implements SurfaceHolder.Cal
             int height = holder.getSurfaceFrame().height();
             nativeSetSurface(surface, width, height);
             surfaceStatus.setText("Android ANativeWindow terhubung: " + width + " x " + height
-                    + "\\nNative window bridge siap dipakai GS host. Renderer/game belum dijalankan.");
+                    + "\nNative window bridge siap dipakai GS host. Renderer/game belum dijalankan.");
         }
     }
 
