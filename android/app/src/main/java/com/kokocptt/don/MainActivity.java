@@ -137,6 +137,9 @@ public final class MainActivity extends Activity {
             try (android.os.ParcelFileDescriptor descriptor = getContentResolver().openFileDescriptor(uri, "r")) {
                 if (descriptor == null) throw new java.io.IOException("Dokumen tidak tersedia");
                 isoReport = nativeInspectIso(descriptor.getFd());
+                if (isoReport.contains("File boot terdeteksi")) {
+                    isoReport += "\\n" + nativeExtractBootElf(descriptor.getFd(), getFilesDir().getAbsolutePath());
+                }
             }
             selectedIsoUri = uri;
             updateIsoStatus(uri, isoReport);
