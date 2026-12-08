@@ -8,6 +8,7 @@ on:
       - "patches/ps2recomp/**"
       - "tools/setup/fetch_ps2recomp.sh"
       - "android/**"
+      - "tools/android/**"
       - ".github/workflows/android-runtime-arm64.yml"
       - ".github/workflows/android-arm64-smoke.yml"
   workflow_dispatch:
@@ -54,6 +55,12 @@ jobs:
             -DPS2X_ENABLE_AGRESSIVE_LOGS=OFF \
             -DPS2X_ENABLE_IOP_RPC_TRACE=OFF \
             -DPS2X_ENABLE_FFMPEG=OFF
+
+      - name: Configure NativeActivity boot ELF handoff
+        run: |
+          python3 tools/android/prepare_native_boot.py \
+            third_party/PS2Recomp/ps2xRuntime/src/main.cpp \
+            build/android-ps2-runtime/_deps/raylib-src/src/platforms/rcore_android.c
 
       - name: Build runtime, IOP, and Android entry runner
         run: cmake --build build/android-ps2-runtime --parallel 2 --target ps2_runtime ps2_iop ps2EntryRunner

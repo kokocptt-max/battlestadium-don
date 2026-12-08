@@ -115,3 +115,12 @@ The host-shell workflow also encountered Maven Central HTTP 429 rate limiting wh
 The runtime artifact and the Android host APK are now connected at the build-pipeline level. The combined workflow rebuilds the pinned ARM64 runner, transfers it between jobs as a CI artifact, stages `libps2EntryRunner.so` plus the matching NDK `libc++_shared.so` under Android's ARM64 JNI library directory, and builds one APK containing the host, VU interpreter, and PS2 entry runner.
 
 Important boundary: this milestone packages the runner into the same APK; it does **not** yet launch the runner. The app's launcher remains the Java `MainActivity`, while the PS2 runner exports `ANativeActivity_onCreate` and expects the Android NativeActivity lifecycle. A later milestone must implement and test the NativeActivity launch/lifecycle handoff, connect the touch state to the runtime's actual pad API, and validate graphics/audio. No game ELF, ISO, generated game functions, or private assets are uploaded to CI.
+
+
+## T-ANDROID-030: NativeActivity boot handoff (implementation in CI)
+
+- The Java launcher remains the ISO picker and validation screen.
+- A separate Android NativeActivity entry is declared for the ARM64 PS2 runner.
+- The launcher enables the runtime button only after the expected game ELF exists in the app-private files directory.
+- The CI preparation script patches the pinned PS2Recomp boot-path resolver and raylib Android entry so NativeActivity passes the app-private `SLPS_256.75` path to the runner.
+- This milestone only attempts runtime initialization and ELF loading. It does not prove the generated game module, GS rendering, controls, or gameplay are operational. Device validation remains mandatory.

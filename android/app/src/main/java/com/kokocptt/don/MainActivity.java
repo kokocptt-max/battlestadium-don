@@ -14,6 +14,7 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
+import java.io.File;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ScrollView;
@@ -42,6 +43,8 @@ public final class MainActivity extends Activity {
 
     private TextView statusView;
     private Button isoButton;
+    private Button runButton;
+    private static final String BOOT_ELF_NAME = "SLPS_256.75";
     private Uri selectedIsoUri;
 
     @Override
@@ -100,12 +103,45 @@ public final class MainActivity extends Activity {
         isoButton.setElevation(dp(12));
         root.addView(isoButton, isoParams);
 
+        runButton = new Button(this);
+        runButton.setText("JALANKAN RUNTIME PS2");
+        runButton.setAllCaps(false);
+        runButton.setEnabled(false);
+        runButton.setOnClickListener(view -> launchNativeRuntime());
+        FrameLayout.LayoutParams runParams = new FrameLayout.LayoutParams(
+                dp(240), dp(48), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        runParams.topMargin = dp(232);
+        runButton.setElevation(dp(12));
+        root.addView(runButton, runParams);
+
         restoreSelectedIso();
+        refreshRunButton();
         setContentView(root);
     }
 
     private int dp(float value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private void refreshRunButton() {
+        boolean bootReady = new File(getFilesDir(), BOOT_ELF_NAME).isFile();
+        runButton.setEnabled(bootReady);
+        runButton.setText(bootReady ? "JALANKAN RUNTIME PS2" : "ELF PS2 BELUM SIAP");
+    }
+
+    private void launchNativeRuntime() {
+        File bootElf = new File(getFilesDir(), BOOT_ELF_NAME);
+        if (!bootElf.isFile()) {
+            statusView.setText("ELF PS2 belum tersedia. Pilih ISO dan tunggu ekstraksi selesai.");
+            refreshRunButton();
+            return;
+        }
+        try {
+            Intent intent = new Intent(this, android.app.NativeActivity.class);
+            startActivity(intent);
+        } catch (Exception error) {
+            statusView.setText("Gagal membuka NativeActivity: " + error.getMessage());
+        }
     }
 
     private void openIsoPicker() {
@@ -136,6 +172,7 @@ public final class MainActivity extends Activity {
             updateIsoStatus(uri, isoReport);
         } catch (Exception error) {
             statusView.setText("Gagal mengakses file ISO: " + error.getMessage());
+            refreshRunButton();
         }
     }
 
@@ -160,6 +197,7 @@ public final class MainActivity extends Activity {
         } catch (Exception error) {
             selectedIsoUri = null;
             statusView.setText("Akses ISO sebelumnya tidak tersedia. Pilih ulang file ISO.");
+            refreshRunButton();
         }
     }
 
@@ -183,6 +221,7 @@ public final class MainActivity extends Activity {
             // Some document providers do not expose metadata.
         }
         isoButton.setText("GANTI ISO PS2");
+        refreshRunButton();
         statusView.setText("ISO dipilih: " + displayName + "\n" + sizeText
                 + "\n" + isoReport);
     }
