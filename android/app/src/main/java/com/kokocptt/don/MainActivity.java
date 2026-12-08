@@ -51,7 +51,7 @@ public final class MainActivity extends Activity {
         root.addView(title, titleParams);
 
         statusView = new TextView(this);
-        statusView.setText(nativeStatus() + "\\n" + nativeProbeRunner());
+        statusView.setText(nativeStatus() + "\n" + nativeProbeRunner());
         statusView.setTextColor(Color.rgb(178, 204, 225));
         statusView.setTextSize(12);
         statusView.setGravity(Gravity.CENTER);
