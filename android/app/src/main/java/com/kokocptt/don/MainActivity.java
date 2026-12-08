@@ -1,6 +1,10 @@
 package com.kokocptt.don;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.OpenableColumns;
 import android.os.Bundle;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -10,6 +14,7 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
@@ -28,7 +33,13 @@ public final class MainActivity extends Activity {
     private native String nativeStatus();
     private native String nativeProbeRunner();
 
+    private static final int REQUEST_OPEN_ISO = 4101;
+    private static final String PREFS_NAME = "don_android";
+    private static final String PREF_ISO_URI = "selected_iso_uri";
+
     private TextView statusView;
+    private Button isoButton;
+    private Uri selectedIsoUri;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -48,6 +59,8 @@ public final class MainActivity extends Activity {
         title.setGravity(Gravity.CENTER);
         FrameLayout.LayoutParams titleParams = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, dp(48), Gravity.TOP);
+        root.addView(new TouchControls());
+        title.setElevation(dp(8));
         root.addView(title, titleParams);
 
         statusView = new TextView(this);
@@ -58,14 +71,94 @@ public final class MainActivity extends Activity {
         FrameLayout.LayoutParams statusParams = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, dp(64), Gravity.TOP);
         statusParams.topMargin = dp(46);
+        statusView.setElevation(dp(8));
         root.addView(statusView, statusParams);
 
-        root.addView(new TouchControls());
+        isoButton = new Button(this);
+        isoButton.setText("PILIH ISO PS2");
+        isoButton.setAllCaps(false);
+        isoButton.setOnClickListener(view -> openIsoPicker());
+        FrameLayout.LayoutParams isoParams = new FrameLayout.LayoutParams(
+                dp(220), dp(48), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        isoParams.topMargin = dp(116);
+        isoButton.setElevation(dp(12));
+        root.addView(isoButton, isoParams);
+
+        restoreSelectedIso();
         setContentView(root);
     }
 
     private int dp(float value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private void openIsoPicker() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(intent, REQUEST_OPEN_ISO);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_OPEN_ISO || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        try {
+            getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            try (android.os.ParcelFileDescriptor descriptor = getContentResolver().openFileDescriptor(uri, "r")) {
+                if (descriptor == null) throw new java.io.IOException("Dokumen tidak dapat dibuka");
+            }
+            selectedIsoUri = uri;
+            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putString(PREF_ISO_URI, uri.toString()).apply();
+            updateIsoStatus(uri);
+        } catch (Exception error) {
+            statusView.setText("Gagal mengakses file ISO: " + error.getMessage());
+        }
+    }
+
+    private void restoreSelectedIso() {
+        String saved = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString(PREF_ISO_URI, null);
+        if (saved == null) {
+            statusView.setText(nativeStatus() + "\\n" + nativeProbeRunner() + "\\nBelum ada ISO yang dipilih.");
+            return;
+        }
+        try {
+            Uri uri = Uri.parse(saved);
+            try (android.os.ParcelFileDescriptor descriptor = getContentResolver().openFileDescriptor(uri, "r")) {
+                if (descriptor == null) throw new java.io.IOException("Dokumen tidak tersedia");
+            }
+            selectedIsoUri = uri;
+            updateIsoStatus(uri);
+        } catch (Exception error) {
+            selectedIsoUri = null;
+            statusView.setText("Akses ISO sebelumnya tidak tersedia. Pilih ulang file ISO.");
+        }
+    }
+
+    private void updateIsoStatus(Uri uri) {
+        String displayName = "ISO PS2";
+        String sizeText = "ukuran tidak diketahui";
+        try (Cursor cursor = getContentResolver().query(uri,
+                new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE}, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (nameIndex >= 0 && !cursor.isNull(nameIndex)) displayName = cursor.getString(nameIndex);
+                int sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE);
+                if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) {
+                    long bytes = cursor.getLong(sizeIndex);
+                    sizeText = bytes >= 1073741824L
+                            ? String.format(java.util.Locale.US, "%.2f GB", bytes / 1073741824.0)
+                            : String.format(java.util.Locale.US, "%.1f MB", bytes / 1048576.0);
+                }
+            }
+        } catch (Exception ignored) {
+            // Some document providers do not expose metadata.
+        }
+        isoButton.setText("GANTI ISO PS2");
+        statusView.setText("ISO dipilih: " + displayName + "\\n" + sizeText
+                + "\\nAkses tersimpan di perangkat. Runtime belum memuat ISO ini.");
     }
 
     private void hideSystemUi() {
