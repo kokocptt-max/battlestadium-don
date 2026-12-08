@@ -8,6 +8,7 @@ on:
       - "patches/ps2recomp/**"
       - "tools/setup/fetch_ps2recomp.sh"
       - "android/**"
+      - "patches/pcsx2/**"
       - "tools/android/**"
       - ".github/workflows/android-runtime-arm64.yml"
       - ".github/workflows/android-arm64-smoke.yml"
