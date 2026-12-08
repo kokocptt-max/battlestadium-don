@@ -32,6 +32,7 @@ public final class MainActivity extends Activity {
     private native void nativeSetInput(float x, float y, int buttons);
     private native String nativeStatus();
     private native String nativeInspectIso(int fileDescriptor);
+    private native String nativeExtractBootElf(int fileDescriptor, String filesDirectory);
     private native String nativeProbeRunner();
 
     private static final int REQUEST_OPEN_ISO = 4101;
@@ -112,6 +113,9 @@ public final class MainActivity extends Activity {
             try (android.os.ParcelFileDescriptor descriptor = getContentResolver().openFileDescriptor(uri, "r")) {
                 if (descriptor == null) throw new java.io.IOException("Dokumen tidak dapat dibuka");
                 isoReport = nativeInspectIso(descriptor.getFd());
+                if (isoReport.contains("File boot terdeteksi")) {
+                    isoReport += "\n" + nativeExtractBootElf(descriptor.getFd(), getFilesDir().getAbsolutePath());
+                }
             }
             selectedIsoUri = uri;
             getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putString(PREF_ISO_URI, uri.toString()).apply();
