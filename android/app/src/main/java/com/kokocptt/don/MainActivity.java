@@ -128,7 +128,7 @@ public final class MainActivity extends Activity {
     private void restoreSelectedIso() {
         String saved = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString(PREF_ISO_URI, null);
         if (saved == null) {
-            statusView.setText(nativeStatus() + "\\n" + nativeProbeRunner() + "\\nBelum ada ISO yang dipilih.");
+            statusView.setText(nativeStatus() + "\n" + nativeProbeRunner() + "\nBelum ada ISO yang dipilih.");
             return;
         }
         try {
@@ -138,7 +138,7 @@ public final class MainActivity extends Activity {
                 if (descriptor == null) throw new java.io.IOException("Dokumen tidak tersedia");
                 isoReport = nativeInspectIso(descriptor.getFd());
                 if (isoReport.contains("File boot terdeteksi")) {
-                    isoReport += "\\n" + nativeExtractBootElf(descriptor.getFd(), getFilesDir().getAbsolutePath());
+                    isoReport += "\n" + nativeExtractBootElf(descriptor.getFd(), getFilesDir().getAbsolutePath());
                 }
             }
             selectedIsoUri = uri;
@@ -169,8 +169,8 @@ public final class MainActivity extends Activity {
             // Some document providers do not expose metadata.
         }
         isoButton.setText("GANTI ISO PS2");
-        statusView.setText("ISO dipilih: " + displayName + "\\n" + sizeText
-                + "\\n" + isoReport);
+        statusView.setText("ISO dipilih: " + displayName + "\n" + sizeText
+                + "\n" + isoReport);
     }
 
     private void hideSystemUi() {
