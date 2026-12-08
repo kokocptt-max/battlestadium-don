@@ -56,3 +56,20 @@ The root build expects generated game source lists and `ps2_recompiled_functions
 - The test is performed with the owner's local game data without uploading it.
 
 The successful host-shell APK is a verified build milestone, not a playable game port.
+
+
+### Detailed VU ARM64 dependency inventory (follow-up audit)
+
+The current VU wrapper has additional x86 coupling beyond the top-level CMake guard:
+
+- `src/vubridge/don_vu.cpp` writes `x86Emitter::use_avx`, reads `g_cpu.vectorISA`, and uses `CpuMicroVU1` / `BaseVUmicroCPU` in engine selection, reset, shutdown, and option changes. The interpreter path is therefore not independently selectable simply by omitting `microVU.cpp`.
+- `src/vubridge/shim/don_vu_prefix.h` force-includes `x86/iR5900.h`, `common/emitter/x86emitter.h`, and the shared `VUmicro.h` declarations into every translation unit. It also includes the full desktop-oriented header set before defining the shim aliases.
+- `src/vubridge/shim/don_vu_shims.cpp` uses `<cpuid.h>`, inline `xgetbv`, the x86 emitter namespace, and executable code-cache allocation. The code-cache functions exist only for microVU and should not be part of an interpreter-only Android library.
+- `src/vubridge/shim/don_vu_eerec_stubs.cpp` supplies x86 EE-recompiler symbols and uses x86 register/emitter types. It is currently compiled into the same VU object target, even though the Android interpreter does not need an EE dynarec.
+- `src/vubridge/don_vu.h` documents the library as x86-64-only and describes the default open call as microVU. That public contract will need a platform-aware default while preserving the existing desktop ABI and behavior.
+
+#### Safe implementation boundary
+
+Do not modify the existing desktop `don_vu_vu` object list in place to make it appear ARM64-compatible. Introduce a distinct interpreter-only target and source set for Android, with no microVU, x86 emitter, CPUID/XGETBV, executable code cache, or EE dynarec stubs. Share only code and headers proven architecture-neutral. Keep the existing desktop target and its compiler flags unchanged.
+
+Before connecting this target to the app, its CI must compile and link the ARM64 shared library with the pinned PCSX2 source revision, then run a VU API self-test using known interpreter test vectors. A successful compile alone is not evidence of correct VU execution. The source audit has not yet established that all required PCSX2 interpreter headers and support symbols can be isolated without further source-level shims; this remains an explicit investigation item, not a completed port.
