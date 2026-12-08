@@ -11,7 +11,7 @@
 
 The GitHub Actions workflow `.github/workflows/android-arm64-smoke.yml` builds the Gradle debug APK with JDK 17, Android SDK 35, NDK 27.2.12479018 and CMake 3.22.1. It verifies that the APK contains `lib/arm64-v8a/libdon_android.so` and no other ABI copy.
 
-The shell contains an Android Activity, lifecycle JNI calls, and an on-screen virtual stick plus four face buttons. This is a host/input prototype only. The JNI input state is not yet connected to the PS2 runtime.
+The shell contains an Android Activity, lifecycle JNI calls, and an on-screen virtual stick plus four face buttons. The ARM64 VU interpreter shared library is also compiled and packaged. The native input state now has a stable C ABI snapshot (don_android_get_input), normalized axes, lifecycle-neutral behavior, and multi-touch pointer-release handling. This remains a host/input foundation: the input API is not yet connected to the PS2 pad model or runtime.
 
 ## Source audit: integration blockers
 
@@ -39,8 +39,8 @@ The root build expects generated game source lists and `ps2_recompiled_functions
 
 ## Required implementation sequence
 
-1. **VU interpreter ARM64:** isolate a portable PCSX2 interpreter-only VU target, replace x86-only shim dependencies, and build/test it with the Android NDK.
-2. **Android runtime target:** build the PS2Recomp runtime for ARM64 without desktop executable, x86 microVU, or PC-only host sources. Keep the existing PC build flags and behavior unchanged.
+1. **VU interpreter ARM64:** the interpreter-only library now compiles and links with the Android NDK and is packaged in the APK. A runtime self-test using known VU instruction vectors is still required.
+2. **Android runtime target (next):** build the PS2Recomp runtime for ARM64 without desktop executable, x86 microVU, or PC-only host sources. Keep the existing PC build flags and behavior unchanged.
 3. **Android host loop:** implement native Activity/window lifecycle and connect the touch/gamepad input adapter to the runtime's actual pad interface.
 4. **GS Android surface:** add and test the Android Vulkan surface backend, resize and surface recreation, then verify rendered frames on a real Android device.
 5. **SPU2 audio:** connect the SPU2 output stream to Android audio and verify lifecycle and latency.
@@ -91,3 +91,8 @@ The PCSX2 API shape makes a separate interpreter library feasible in principle:
 Create a new `don_vu_interpreter` Android shared-library target with a dedicated Android wrapper, dedicated reduced shim, and a reviewed forced-include header. Start with the four interpreter translation units above and the minimum PCSX2 common sources they actually require. Do not include `microVU.cpp`, `common/emitter/*`, `don_vu_eerec_stubs.cpp`, CPUID/XGETBV detection, or executable code-memory allocation. Build this target with NDK clang for `arm64-v8a`, then add a portable API test for arithmetic, branches, cycle slicing, register transfer, and XGKICK packet delivery. Keep the existing `don_vu` desktop target and its source list untouched.
 
 This is a source-level implementation design only. No Android interpreter library has been compiled yet, and the exact minimum PCSX2 common dependency set and architecture-neutral header closure still require an NDK compile/link pass.
+
+
+### Verified follow-up: native input contract
+
+T-ANDROID-016 adds a stable C ABI snapshot for Android touch input. The API reports normalized left-stick axes, the A/B/X/Y bitmask, and whether the Activity lifecycle is active. It clamps invalid/out-of-range axes and reports neutral input while paused. The Java touch view now preserves other active fingers when one pointer is released. This does not yet call the PS2 runtime's pad interface.

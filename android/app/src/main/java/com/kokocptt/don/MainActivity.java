@@ -179,6 +179,11 @@ public final class MainActivity extends Activity {
             int nextButtons = 0;
 
             for (int i = 0; i < event.getPointerCount(); i++) {
+                // ACTION_POINTER_UP still includes the lifted pointer in this MotionEvent.
+                // Ignore only that finger so other held controls remain active.
+                if (action == MotionEvent.ACTION_POINTER_UP && i == event.getActionIndex()) {
+                    continue;
+                }
                 float x = event.getX(i);
                 float y = event.getY(i);
                 if (x < w * 0.43f) {

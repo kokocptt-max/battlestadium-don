@@ -33,3 +33,11 @@ in isolated layers:
 Do not enable the root desktop executable target for Android until its host, GS, VU, SPU2,
 and dependency graphs have explicit Android implementations. The Android Gradle workflow
 currently verifies only the host shell and its ARM64 JNI library.
+
+
+## Native input contract (T-ANDROID-016)
+
+- `don_android_get_input(DonAndroidInputState*)` exposes touch axes, the A/B/X/Y bitmask, and lifecycle-active state through a stable C ABI.
+- Axes are normalized and clamped; inactive lifecycle state reports neutral controls.
+- Multi-touch release ignores only the lifted pointer, preserving any other finger still holding a control.
+- This is an integration seam for the future runtime loop, not yet a connection to the PS2 pad model.
