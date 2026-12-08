@@ -71,7 +71,7 @@ diff --git a/pcsx2/GS/Renderers/Vulkan/VKSwapChain.cpp b/pcsx2/GS/Renderers/Vulk
 +#endif
 +
  static_assert(VKSwapChain::NUM_SEMAPHORES == (GSDeviceVK::NUM_COMMAND_BUFFERS + 1));
-@@ -102,5 +102,25 @@
+@@ -102,5 +106,25 @@
  		return surface;
  	}
  #endif
