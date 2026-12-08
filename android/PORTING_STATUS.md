@@ -124,3 +124,11 @@ Important boundary: this milestone packages the runner into the same APK; it doe
 - The launcher enables the runtime button only after the expected game ELF exists in the app-private files directory.
 - The CI preparation script patches the pinned PS2Recomp boot-path resolver and raylib Android entry so NativeActivity passes the app-private `SLPS_256.75` path to the runner.
 - This milestone only attempts runtime initialization and ELF loading. It does not prove the generated game module, GS rendering, controls, or gameplay are operational. Device validation remains mandatory.
+
+
+## T-ANDROID-031: runtime touch overlay
+
+- The NativeActivity entry is now wrapped by the app's `RuntimeActivity` subclass.
+- A transparent Android view is layered above the native content and draws the virtual stick plus A/B/X/Y controls in landscape.
+- Runtime overlay touches update the existing app-private native input snapshot through JNI; pause/resume clears and reactivates the snapshot safely.
+- This is a UI/input-bridge milestone only. The PS2 runner has not yet been changed to consume `don_android_get_input`, and the GS Android Vulkan surface and generated game module remain unintegrated. A visible overlay does not imply gameplay input or rendering is complete.
