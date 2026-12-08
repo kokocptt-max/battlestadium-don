@@ -34,7 +34,7 @@ target_compile_options(don_vu_interpreter_objects PRIVATE
   -fno-strict-aliasing
   -ffp-contract=off
   -w
-  "-include${VU_PREFIX}"
+  "-include" "${VU_PREFIX}"
 )
 target_include_directories(don_vu_interpreter_objects SYSTEM PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/.."
