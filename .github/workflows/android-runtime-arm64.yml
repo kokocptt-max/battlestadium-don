@@ -139,6 +139,16 @@ jobs:
           git -C third_party/pcsx2 checkout --detach fd9d310ccbb6b8b62c976da8886a3c8fd3a10ff3
           git -C third_party/pcsx2 submodule update --init --recursive
 
+      - name: Apply and validate Android Vulkan surface patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          PATCH="patches/pcsx2/0009-android-vulkan-native-window.patch"
+          git -C third_party/pcsx2 apply --check "$GITHUB_WORKSPACE/$PATCH"
+          git -C third_party/pcsx2 apply "$GITHUB_WORKSPACE/$PATCH"
+          git -C third_party/pcsx2 diff --check
+          grep -q 'WindowInfo::Type::Android' third_party/pcsx2/pcsx2/GS/Renderers/Vulkan/VKSwapChain.cpp
+
       - name: Build single Android ARM64 APK with VU interpreter and PS2 runner
         working-directory: android
         shell: bash
