@@ -20,7 +20,6 @@
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:exported="false"
             android:screenOrientation="landscape">
-            <meta-data android:name="android.app.lib_name" android:value="ps2EntryRunner" />
         </activity>
     </application>
 </manifest>
