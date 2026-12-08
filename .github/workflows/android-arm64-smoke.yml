@@ -6,6 +6,7 @@ on:
       - agent/T-ANDROID-001
       - agent/T-ANDROID-002
       - agent/T-ANDROID-003
+      - agent/T-ANDROID-004
     paths:
       - "android/**"
       - ".github/workflows/android-arm64-smoke.yml"
