@@ -101,3 +101,10 @@ T-ANDROID-016 adds a stable C ABI snapshot for Android touch input. The API repo
 ### Runtime ARM64 build validation (T-ANDROID-017)
 
 A dedicated workflow configures the pinned PS2Recomp revision after applying this repository's patch series, disables desktop-only tools/UI and FFmpeg, then builds the runtime, IOP library, and Android native entry runner for arm64-v8a / API 24. It verifies the shared runner is AArch64 and uploads the libraries for inspection. This is a compile/link milestone only: it does not package the runner into the app, connect Android touch input to PS2 pad state, or load the owner's private generated game module.
+
+
+### T-ANDROID-017 failure analysis and correction
+
+The runtime, IOP, and Android entry runner all compiled and linked successfully for `arm64-v8a`. The first workflow attempt failed only because the verification step called `llvm-readelf` from PATH; the tool is shipped inside the pinned Android NDK. The verification now invokes the NDK's explicit `llvm-readelf` path and checks that it exists before use.
+
+The host-shell workflow also encountered Maven Central HTTP 429 rate limiting while resolving Gradle dependencies. Its build step now limits Gradle workers and retries the same build up to three times with a delay. This is a repository rate-limit mitigation, not a source-code workaround. Both workflows must pass on the new commit before this correction is considered verified.

@@ -58,11 +58,16 @@ jobs:
         run: cmake --build build/android-ps2-runtime --parallel 2 --target ps2_runtime ps2_iop ps2EntryRunner
 
       - name: Verify ARM64 shared runner and static runtime libraries
+        shell: bash
         run: |
-          test -f build/android-ps2-runtime/ps2xRuntime/libps2EntryRunner.so
-          find build/android-ps2-runtime -type f \( -name 'libps2_runtime.a' -o -name 'libps2_iop.a' \) -print -quit | grep -q .
-          file build/android-ps2-runtime/ps2xRuntime/libps2EntryRunner.so
-          llvm-readelf -h build/android-ps2-runtime/ps2xRuntime/libps2EntryRunner.so | grep -E 'Machine:.*AArch64'
+          set -euo pipefail
+          RUNNER="build/android-ps2-runtime/ps2xRuntime/libps2EntryRunner.so"
+          READELF="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          test -f "$RUNNER"
+          find build/android-ps2-runtime -type f \\( -name 'libps2_runtime.a' -o -name 'libps2_iop.a' \\) -print -quit | grep -q .
+          test -x "$READELF"
+          file "$RUNNER"
+          "$READELF" -h "$RUNNER" | grep -E 'Machine:.*AArch64'
 
       - name: Upload Android runtime libraries
         uses: actions/upload-artifact@v4
