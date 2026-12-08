@@ -1,9 +1,9 @@
 # Android Vulkan surface support for PCSX2 GS at fd9d310ccbb6b8b62c976da8886a3c8fd3a10ff3.
-# Adds the Android platform macro, Vulkan entry point, extension check, and ANativeWindow surface.
 diff --git a/common/WindowInfo.h b/common/WindowInfo.h
 --- a/common/WindowInfo.h
 +++ b/common/WindowInfo.h
-@@ -14,6 +14,7 @@ struct WindowInfo
+@@ -15,7 +15,8 @@ struct WindowInfo
+ 		Win32,
  		X11,
  		Wayland,
 -		MacOS
@@ -30,7 +30,7 @@ diff --git a/pcsx2/GS/Renderers/Vulkan/VKLoader.h b/pcsx2/GS/Renderers/Vulkan/VK
 diff --git a/pcsx2/GS/Renderers/Vulkan/VKEntryPoints.inl b/pcsx2/GS/Renderers/Vulkan/VKEntryPoints.inl
 --- a/pcsx2/GS/Renderers/Vulkan/VKEntryPoints.inl
 +++ b/pcsx2/GS/Renderers/Vulkan/VKEntryPoints.inl
-@@ -51,7 +51,11 @@
+@@ -51,6 +51,10 @@
  #if defined(VK_USE_PLATFORM_WAYLAND_KHR)
  VULKAN_INSTANCE_ENTRY_POINT(vkCreateWaylandSurfaceKHR, false)
  #endif
@@ -45,22 +45,23 @@ diff --git a/pcsx2/GS/Renderers/Vulkan/VKEntryPoints.inl b/pcsx2/GS/Renderers/Vu
 diff --git a/pcsx2/GS/Renderers/Vulkan/GSDeviceVK.cpp b/pcsx2/GS/Renderers/Vulkan/GSDeviceVK.cpp
 --- a/pcsx2/GS/Renderers/Vulkan/GSDeviceVK.cpp
 +++ b/pcsx2/GS/Renderers/Vulkan/GSDeviceVK.cpp
-@@ -193,8 +193,12 @@ bool GSDeviceVK::SelectInstanceExtensions(ExtensionList* extension_list, const WindowInfo& wi, OptionalExtensions* oe,
- #if defined(VK_USE_PLATFORM_METAL_EXT)
- 	if (wi.type == WindowInfo::Type::MacOS && !SupportsExtension(VK_EXT_METAL_SURFACE_EXTENSION_NAME, true))
+@@ -193,8 +193,12 @@
+ #if defined(VK_USE_PLATFORM_WAYLAND_KHR)
+ 	if (wi.type == WindowInfo::Type::Wayland && !SupportsExtension(VK_KHR_WAYLAND_SURFACE_EXTENSION_NAME, true))
  		return false;
  #endif
 +#if defined(VK_USE_PLATFORM_ANDROID_KHR)
 +	if (wi.type == WindowInfo::Type::Android && !SupportsExtension(VK_KHR_ANDROID_SURFACE_EXTENSION_NAME, true))
 +		return false;
 +#endif
- 
- 	// VK_EXT_debug_utils
- 	if (enable_debug_utils && !SupportsExtension(VK_EXT_DEBUG_UTILS_EXTENSION_NAME, false))
+ #if defined(VK_USE_PLATFORM_METAL_EXT)
+ 	if (wi.type == WindowInfo::Type::MacOS && !SupportsExtension(VK_EXT_METAL_SURFACE_EXTENSION_NAME, true))
+ 		return false;
+ #endif
 diff --git a/pcsx2/GS/Renderers/Vulkan/VKSwapChain.cpp b/pcsx2/GS/Renderers/Vulkan/VKSwapChain.cpp
 --- a/pcsx2/GS/Renderers/Vulkan/VKSwapChain.cpp
 +++ b/pcsx2/GS/Renderers/Vulkan/VKSwapChain.cpp
-@@ -17,4 +17,8 @@
+@@ -17,6 +17,10 @@
  #if defined(VK_USE_PLATFORM_XLIB_KHR)
  #include <X11/Xlib.h>
  #endif
@@ -70,7 +71,7 @@ diff --git a/pcsx2/GS/Renderers/Vulkan/VKSwapChain.cpp b/pcsx2/GS/Renderers/Vulk
 +#endif
 +
  static_assert(VKSwapChain::NUM_SEMAPHORES == (GSDeviceVK::NUM_COMMAND_BUFFERS + 1));
-@@ -103,6 +107,25 @@ VkSurfaceKHR VKSwapChain::CreateVulkanSurface(VkInstance instance, VkPhysicalDevice physical_device, WindowInfo* wi)
+@@ -102,6 +106,25 @@
  		return surface;
  	}
  #endif
@@ -96,4 +97,3 @@ diff --git a/pcsx2/GS/Renderers/Vulkan/VKSwapChain.cpp b/pcsx2/GS/Renderers/Vulk
 +#endif
 +
  #if defined(VK_USE_PLATFORM_METAL_EXT)
- 	if (wi->type == WindowInfo::Type::MacOS)
