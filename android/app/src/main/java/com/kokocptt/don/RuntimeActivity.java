@@ -44,9 +44,9 @@ public final class RuntimeActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(52)));
 
         TextView message = new TextView(this);
-        message.setText("ISO dan file boot berhasil disimpan.\\n\\n"
+        message.setText("ISO dan file boot berhasil disimpan.\n\n"
                 + "Runtime PS2 belum siap menjalankan game: CPU Emotion Engine/IOP "
-                + "dan renderer GS belum terhubung.\\n\\n"
+                + "dan renderer GS belum terhubung.\n\n"
                 + "Layar ini menggantikan pemanggilan NativeActivity yang sebelumnya "
                 + "dapat menyebabkan aplikasi force close. Belum ada gameplay yang dijalankan.");
         message.setTextColor(Color.rgb(218, 230, 242));
