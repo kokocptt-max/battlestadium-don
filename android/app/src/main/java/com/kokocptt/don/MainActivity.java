@@ -26,6 +26,7 @@ public final class MainActivity extends Activity {
     private native void nativeStop();
     private native void nativeSetInput(float x, float y, int buttons);
     private native String nativeStatus();
+    private native String nativeProbeRunner();
 
     private TextView statusView;
 
@@ -50,12 +51,12 @@ public final class MainActivity extends Activity {
         root.addView(title, titleParams);
 
         statusView = new TextView(this);
-        statusView.setText(nativeStatus());
+        statusView.setText(nativeStatus() + "\\n" + nativeProbeRunner());
         statusView.setTextColor(Color.rgb(178, 204, 225));
         statusView.setTextSize(12);
         statusView.setGravity(Gravity.CENTER);
         FrameLayout.LayoutParams statusParams = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, dp(34), Gravity.TOP);
+                FrameLayout.LayoutParams.MATCH_PARENT, dp(64), Gravity.TOP);
         statusParams.topMargin = dp(46);
         root.addView(statusView, statusParams);
 
