@@ -53,8 +53,8 @@ if raylib_marker not in raylib_text:
     if include_anchor not in raylib_text:
         raise SystemExit("raylib rcore_android.c is missing its JNI include anchor")
     raylib_text = raylib_text.replace(include_anchor,
-        include_anchor + '\\n#include <stdio.h>\\n#include <stdlib.h>', 1)
-    raylib_text = raylib_text.replace(raylib_anchor, raylib_anchor + '\\n' + raylib_block, 1)
+        include_anchor + '\n#include <stdio.h>\n#include <stdlib.h>', 1)
+    raylib_text = raylib_text.replace(raylib_anchor, raylib_anchor + '\n' + raylib_block, 1)
     raylib_path.write_text(raylib_text, encoding="utf-8")
 
 print("Android NativeActivity boot ELF handoff patch verified.")
