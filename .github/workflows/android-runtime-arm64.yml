@@ -64,7 +64,7 @@ jobs:
           RUNNER="build/android-ps2-runtime/ps2xRuntime/libps2EntryRunner.so"
           READELF="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
           test -f "$RUNNER"
-          find build/android-ps2-runtime -type f \\( -name 'libps2_runtime.a' -o -name 'libps2_iop.a' \\) -print -quit | grep -q .
+          find build/android-ps2-runtime -type f \( -name 'libps2_runtime.a' -o -name 'libps2_iop.a' \) -print -quit | grep -q .
           test -x "$READELF"
           file "$RUNNER"
           "$READELF" -h "$RUNNER" | grep -E 'Machine:.*AArch64'
