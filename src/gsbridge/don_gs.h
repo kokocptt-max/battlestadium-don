@@ -45,6 +45,7 @@ extern "C" {
 #define DON_GS_WINDOW_X11 1
 #define DON_GS_WINDOW_WAYLAND 2
 #define DON_GS_WINDOW_WIN32 3
+#define DON_GS_WINDOW_ANDROID 4
 
 /* Number of 64-bit values in the privileged-register array of don_gs_vsync. */
 #define DON_GS_PRIV_REG_COUNT 19
@@ -54,9 +55,9 @@ typedef struct DonGsConfig {
     int   upscale;           /* internal resolution multiplier, 1 = native, valid 1..8 (hardware renderer
                                 only; the software renderer always runs at native resolution) */
     int   vsync;             /* 1 = present on the display's vertical sync (only with a window) */
-    void* native_display;    /* Display* (X11), wl_display* (Wayland), NULL on Windows or headless */
-    void* native_window;     /* Window (X11), wl_surface*, HWND; NULL = headless */
-    int   window_type;       /* DON_GS_WINDOW_*: 0 = none, 1 = X11, 2 = Wayland, 3 = Win32 */
+    void* native_display;    /* Display* (X11), wl_display* (Wayland), NULL on Windows, Android or headless */
+    void* native_window;     /* Window (X11), wl_surface*, HWND, ANativeWindow* (Android); NULL = headless */
+    int   window_type;       /* DON_GS_WINDOW_*: 0 = none, 1 = X11, 2 = Wayland, 3 = Win32, 4 = Android */
     int   width, height;     /* size in pixels of the window surface; > 0 when there is a window,
                                 ignored when headless */
 } DonGsConfig;
