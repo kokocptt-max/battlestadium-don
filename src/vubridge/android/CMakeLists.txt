@@ -53,6 +53,8 @@ set(DON_COMMON_SRCS
   "${P2}/common/Console.cpp"
   "${P2}/common/Error.cpp"
   "${P2}/common/FileSystem.cpp"
+  # Android bionic exposes lockf() with the XSI feature-test level enabled.
+  set_source_files_properties("${P2}/common/FileSystem.cpp" PROPERTIES COMPILE_DEFINITIONS "_XOPEN_SOURCE=700")
   "${P2}/common/Perf.cpp"
   "${P2}/common/StringUtil.cpp"
   "${P2}/common/SmallString.cpp"
