@@ -15,7 +15,7 @@ diff --git a/common/WindowInfo.h b/common/WindowInfo.h
 diff --git a/pcsx2/GS/Renderers/Vulkan/VKLoader.h b/pcsx2/GS/Renderers/Vulkan/VKLoader.h
 --- a/pcsx2/GS/Renderers/Vulkan/VKLoader.h
 +++ b/pcsx2/GS/Renderers/Vulkan/VKLoader.h
-@@ -22,6 +22,10 @@
+@@ -24,7 +24,11 @@
  #if defined(__APPLE__)
  #define VK_USE_PLATFORM_METAL_EXT
  #endif
@@ -30,7 +30,7 @@ diff --git a/pcsx2/GS/Renderers/Vulkan/VKLoader.h b/pcsx2/GS/Renderers/Vulkan/VK
 diff --git a/pcsx2/GS/Renderers/Vulkan/VKEntryPoints.inl b/pcsx2/GS/Renderers/Vulkan/VKEntryPoints.inl
 --- a/pcsx2/GS/Renderers/Vulkan/VKEntryPoints.inl
 +++ b/pcsx2/GS/Renderers/Vulkan/VKEntryPoints.inl
-@@ -51,6 +51,10 @@
+@@ -51,7 +51,11 @@
  #if defined(VK_USE_PLATFORM_WAYLAND_KHR)
  VULKAN_INSTANCE_ENTRY_POINT(vkCreateWaylandSurfaceKHR, false)
  #endif
@@ -61,7 +61,7 @@ diff --git a/pcsx2/GS/Renderers/Vulkan/GSDeviceVK.cpp b/pcsx2/GS/Renderers/Vulka
 diff --git a/pcsx2/GS/Renderers/Vulkan/VKSwapChain.cpp b/pcsx2/GS/Renderers/Vulkan/VKSwapChain.cpp
 --- a/pcsx2/GS/Renderers/Vulkan/VKSwapChain.cpp
 +++ b/pcsx2/GS/Renderers/Vulkan/VKSwapChain.cpp
-@@ -17,6 +17,10 @@
+@@ -17,5 +17,9 @@
  #if defined(VK_USE_PLATFORM_XLIB_KHR)
  #include <X11/Xlib.h>
  #endif
@@ -71,7 +71,7 @@ diff --git a/pcsx2/GS/Renderers/Vulkan/VKSwapChain.cpp b/pcsx2/GS/Renderers/Vulk
 +#endif
 +
  static_assert(VKSwapChain::NUM_SEMAPHORES == (GSDeviceVK::NUM_COMMAND_BUFFERS + 1));
-@@ -102,6 +106,25 @@
+@@ -102,5 +102,25 @@
  		return surface;
  	}
  #endif
