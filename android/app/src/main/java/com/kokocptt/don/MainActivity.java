@@ -31,6 +31,7 @@ public final class MainActivity extends Activity {
     private native void nativeStop();
     private native void nativeSetInput(float x, float y, int buttons);
     private native String nativeStatus();
+    private native String nativeInspectIso(int fileDescriptor);
     private native String nativeProbeRunner();
 
     private static final int REQUEST_OPEN_ISO = 4101;
@@ -107,12 +108,14 @@ public final class MainActivity extends Activity {
         Uri uri = data.getData();
         try {
             getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            String isoReport;
             try (android.os.ParcelFileDescriptor descriptor = getContentResolver().openFileDescriptor(uri, "r")) {
                 if (descriptor == null) throw new java.io.IOException("Dokumen tidak dapat dibuka");
+                isoReport = nativeInspectIso(descriptor.getFd());
             }
             selectedIsoUri = uri;
             getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putString(PREF_ISO_URI, uri.toString()).apply();
-            updateIsoStatus(uri);
+            updateIsoStatus(uri, isoReport);
         } catch (Exception error) {
             statusView.setText("Gagal mengakses file ISO: " + error.getMessage());
         }
@@ -126,18 +129,20 @@ public final class MainActivity extends Activity {
         }
         try {
             Uri uri = Uri.parse(saved);
+            String isoReport;
             try (android.os.ParcelFileDescriptor descriptor = getContentResolver().openFileDescriptor(uri, "r")) {
                 if (descriptor == null) throw new java.io.IOException("Dokumen tidak tersedia");
+                isoReport = nativeInspectIso(descriptor.getFd());
             }
             selectedIsoUri = uri;
-            updateIsoStatus(uri);
+            updateIsoStatus(uri, isoReport);
         } catch (Exception error) {
             selectedIsoUri = null;
             statusView.setText("Akses ISO sebelumnya tidak tersedia. Pilih ulang file ISO.");
         }
     }
 
-    private void updateIsoStatus(Uri uri) {
+    private void updateIsoStatus(Uri uri, String isoReport) {
         String displayName = "ISO PS2";
         String sizeText = "ukuran tidak diketahui";
         try (Cursor cursor = getContentResolver().query(uri,
@@ -158,7 +163,7 @@ public final class MainActivity extends Activity {
         }
         isoButton.setText("GANTI ISO PS2");
         statusView.setText("ISO dipilih: " + displayName + "\\n" + sizeText
-                + "\\nAkses tersimpan di perangkat. Runtime belum memuat ISO ini.");
+                + "\\n" + isoReport);
     }
 
     private void hideSystemUi() {
