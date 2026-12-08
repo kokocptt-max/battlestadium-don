@@ -73,3 +73,21 @@ The current VU wrapper has additional x86 coupling beyond the top-level CMake gu
 Do not modify the existing desktop `don_vu_vu` object list in place to make it appear ARM64-compatible. Introduce a distinct interpreter-only target and source set for Android, with no microVU, x86 emitter, CPUID/XGETBV, executable code cache, or EE dynarec stubs. Share only code and headers proven architecture-neutral. Keep the existing desktop target and its compiler flags unchanged.
 
 Before connecting this target to the app, its CI must compile and link the ARM64 shared library with the pinned PCSX2 source revision, then run a VU API self-test using known interpreter test vectors. A successful compile alone is not evidence of correct VU execution. The source audit has not yet established that all required PCSX2 interpreter headers and support symbols can be isolated without further source-level shims; this remains an explicit investigation item, not a completed port.
+
+
+### Interpreter-only implementation design (follow-up source inspection)
+
+The PCSX2 API shape makes a separate interpreter library feasible in principle:
+
+- `InterpVU0` and `InterpVU1` are concrete subclasses of `BaseVUmicroCPU` declared in `VUmicro.h`; the current wrapper can point `CpuVU0` and `CpuVU1` at those interpreter instances without needing a microVU instance.
+- The VU interpreter translation units are `VU0microInterp.cpp`, `VU1microInterp.cpp`, `VUops.cpp`, and `VUflags.cpp`. They are separate from `x86/microVU.cpp` and the x86 emitter source set.
+- The current wrapper's engine-selection logic is the remaining direct blocker: it always references `CpuMicroVU1`, `x86Emitter::use_avx`, and executable code-cache allocation even when the interpreter is requested. The Android implementation should be a separate interpreter-only C API translation unit, not a conditional compile of the desktop implementation that leaves x86 references behind.
+- The current shim source combines portable interpreter services (PCSX2 globals, GIF packet collection, IRQ/event hooks) with x86-only CPU feature detection and JIT code-cache allocation. Android needs a reduced shim implementation containing only the interpreter services.
+- `don_vu_eerec_stubs.cpp` exists to satisfy the EE dynarec symbols pulled in by the microVU translation unit. It should not be included in the interpreter-only target unless a link test proves a specific symbol is still required.
+- The current `vu_selftest.cpp` is not a valid Android test target: it includes `xmmintrin.h`, calls MXCSR intrinsics, and tests both microVU and interpreter engines. An Android test must be interpreter-only and use architecture-neutral checks; the desktop self-test remains unchanged.
+
+#### Next concrete build target
+
+Create a new `don_vu_interpreter` Android shared-library target with a dedicated Android wrapper, dedicated reduced shim, and a reviewed forced-include header. Start with the four interpreter translation units above and the minimum PCSX2 common sources they actually require. Do not include `microVU.cpp`, `common/emitter/*`, `don_vu_eerec_stubs.cpp`, CPUID/XGETBV detection, or executable code-memory allocation. Build this target with NDK clang for `arm64-v8a`, then add a portable API test for arithmetic, branches, cycle slicing, register transfer, and XGKICK packet delivery. Keep the existing `don_vu` desktop target and its source list untouched.
+
+This is a source-level implementation design only. No Android interpreter library has been compiled yet, and the exact minimum PCSX2 common dependency set and architecture-neutral header closure still require an NDK compile/link pass.
