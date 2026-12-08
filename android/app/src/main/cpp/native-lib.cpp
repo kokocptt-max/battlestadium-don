@@ -2,6 +2,8 @@
 
 #include <jni.h>
 #include <android/log.h>
+#include <android/native_window.h>
+#include <android/native_window_jni.h>
 
 #include <algorithm>
 #include <array>
@@ -18,6 +20,7 @@
 #include <string>
 #include <unistd.h>
 #include <vector>
+#include <mutex>
 #include <climits>
 
 namespace {
@@ -27,6 +30,10 @@ std::atomic<bool> g_active{false};
 std::atomic<float> g_axis_x{0.0f};
 std::atomic<float> g_axis_y{0.0f};
 std::atomic<int> g_buttons{0};
+std::mutex g_native_window_mutex;
+ANativeWindow* g_native_window = nullptr;
+int g_native_window_width = 0;
+int g_native_window_height = 0;
 
 float ClampAxis(float value) {
     if (!std::isfinite(value))
@@ -430,4 +437,37 @@ Java_com_kokocptt_don_RuntimeActivity_nativeRuntimeInput(JNIEnv*, jobject, jfloa
     g_axis_x.store(ClampAxis(x), std::memory_order_relaxed);
     g_axis_y.store(ClampAxis(y), std::memory_order_relaxed);
     g_buttons.store(buttons & kFaceButtonMask, std::memory_order_relaxed);
+}
+
+// Returns an acquired ANativeWindow reference. The caller must release it with
+// don_android_release_native_window(). Dimensions are copied while the window is locked.
+extern "C" ANativeWindow* don_android_acquire_native_window(int* width, int* height) {
+    std::lock_guard<std::mutex> lock(g_native_window_mutex);
+    if (g_native_window == nullptr) return nullptr;
+    ANativeWindow_acquire(g_native_window);
+    if (width != nullptr) *width = g_native_window_width;
+    if (height != nullptr) *height = g_native_window_height;
+    return g_native_window;
+}
+
+extern "C" void don_android_release_native_window(ANativeWindow* window) {
+    if (window != nullptr) ANativeWindow_release(window);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_kokocptt_don_RuntimeActivity_nativeSetSurface(JNIEnv* env, jobject, jobject surface,
+                                                        jint width, jint height) {
+    ANativeWindow* next = surface != nullptr ? ANativeWindow_fromSurface(env, surface) : nullptr;
+    ANativeWindow* previous = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(g_native_window_mutex);
+        previous = g_native_window;
+        g_native_window = next;
+        g_native_window_width = next != nullptr && width > 0 ? width : 0;
+        g_native_window_height = next != nullptr && height > 0 ? height : 0;
+    }
+    if (previous != nullptr) ANativeWindow_release(previous);
+    __android_log_print(ANDROID_LOG_INFO, kLogTag, "Native surface %s (%dx%d)",
+                        next != nullptr ? "attached" : "detached",
+                        next != nullptr ? width : 0, next != nullptr ? height : 0);
 }
