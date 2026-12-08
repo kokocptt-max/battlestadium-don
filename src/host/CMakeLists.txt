@@ -157,23 +157,27 @@ if(WIN32)
   target_link_libraries(don_host PRIVATE psapi)
 endif()
 # AGENTS.md: the game's floating point rules apply to the host as well.
-if(MSVC)
-  # clang-cl: the GNU spelling of -ffp-contract is ignored; /clang: passes it through.
-  target_compile_options(don_host PRIVATE -march=x86-64-v3 /clang:-ffp-contract=off)
-else()
-  target_compile_options(don_host PRIVATE -march=x86-64-v3 -ffp-contract=off -Wall -Wextra)
+# The PC host keeps its x86-64-v3 baseline. Android host integration is a separate task;
+# this guard only prevents x86-only flags from leaking into an ARM64 NDK configure.
+if(NOT ANDROID)
+  if(MSVC)
+    target_compile_options(don_host PRIVATE -march=x86-64-v3 /clang:-ffp-contract=off)
+  else()
+    target_compile_options(don_host PRIVATE -march=x86-64-v3 -ffp-contract=off -Wall -Wextra)
+  endif()
 endif()
 
 add_library(don_host_main OBJECT main.cpp cpu_check.cpp)
 target_link_libraries(don_host_main PUBLIC don_host)
-if(MSVC)
-  target_compile_options(don_host_main PRIVATE -march=x86-64-v3 /clang:-ffp-contract=off)
-else()
-  target_compile_options(don_host_main PRIVATE -march=x86-64-v3 -ffp-contract=off)
+if(NOT ANDROID)
+  if(MSVC)
+    target_compile_options(don_host_main PRIVATE -march=x86-64-v3 /clang:-ffp-contract=off)
+  else()
+    target_compile_options(don_host_main PRIVATE -march=x86-64-v3 -ffp-contract=off)
+  endif()
+  # The processor check is PC-only and must not need AVX2.
+  set_source_files_properties(cpu_check.cpp PROPERTIES COMPILE_OPTIONS "-march=x86-64")
 endif()
-# T-518: the processor check runs before anything else and must not itself need AVX2: baseline x86-64 for this
-# file only (a source file's options come after the target's on the command line, so this -march wins).
-set_source_files_properties(cpu_check.cpp PROPERTIES COMPILE_OPTIONS "-march=x86-64")
 
 # T-505: the build id (build_id.cpp). Computed at configure time; only that file carries the definition, so
 # a new commit rebuilds it alone. "<12-hex commit>[-dirty]-<ffmpeg|noffmpeg>", "unknown" outside a checkout.

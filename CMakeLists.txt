@@ -80,18 +80,20 @@ endif()
 # AGENTS.md: -march=x86-64-v3 -ffp-contract=off, and never fast-math.
 # ---------------------------------------------------------------------------
 if(MSVC)
-    # clang-cl (the Windows route, D13): it takes -march=x86-64-v3 as it is but ignores the GNU spelling
-    # of -ffp-contract=off (with a warning), and with FMA in x86-64-v3 the generated floating point would
-    # fuse. /clang: passes the option through. No /fp:fast anywhere (the runtime's ReleaseMode.cmake adds
-    # it, but is not reached with PS2X_WITH_RAYLIB=OFF; check `grep fp:fast build.ninja` stays empty).
+    # clang-cl (the Windows route, D13): keep the established PC baseline unchanged.
     foreach(lang C CXX)
         set(CMAKE_${lang}_FLAGS "${CMAKE_${lang}_FLAGS} -march=x86-64-v3 /clang:-ffp-contract=off")
     endforeach()
-    # The MSVC CRT marks getenv, fopen, strncpy... as unsafe; the runtime uses them on every platform.
     add_compile_definitions(_CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_WARNINGS)
 elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     foreach(lang C CXX)
-        set(CMAKE_${lang}_FLAGS "${CMAKE_${lang}_FLAGS} -march=x86-64-v3 -ffp-contract=off")
+        if(ANDROID)
+            # Android is ARM64; never pass the PC-only x86-64-v3 baseline to the NDK.
+            # Keep the project's floating-point contraction rule on every platform.
+            set(CMAKE_${lang}_FLAGS "${CMAKE_${lang}_FLAGS} -ffp-contract=off")
+        else()
+            set(CMAKE_${lang}_FLAGS "${CMAKE_${lang}_FLAGS} -march=x86-64-v3 -ffp-contract=off")
+        endif()
     endforeach()
 endif()
 
