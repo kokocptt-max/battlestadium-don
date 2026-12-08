@@ -1,0 +1,42 @@
+name: Android ARM64 VU interpreter compile check
+
+on:
+  push:
+    branches:
+      - agent/T-ANDROID-004
+    paths:
+      - "src/vubridge/**"
+      - ".github/workflows/android-vu-interpreter.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile-interpreter:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch pinned PCSX2 sources
+        run: |
+          git clone --filter=blob:none --recurse-submodules https://github.com/PCSX2/pcsx2.git third_party/pcsx2
+          git -C third_party/pcsx2 checkout --detach fd9d310ccbb6b8b62c976da8886a3c8fd3a10ff3
+          git -C third_party/pcsx2 submodule update --init --recursive
+
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - name: Configure ARM64 interpreter objects
+        run: |
+          cmake -S src/vubridge/android -B build/android-vu-interpreter \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-23 \
+            -DDON_PCSX2_SOURCE_DIR="$GITHUB_WORKSPACE/third_party/pcsx2"
+
+      - name: Compile interpreter translation units
+        run: cmake --build build/android-vu-interpreter --parallel 2
