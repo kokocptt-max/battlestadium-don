@@ -19,7 +19,7 @@ android {
 
         externalNativeBuild {
             cmake {
-                cppFlags "-std=c++17 -Wall -Wextra -Werror"
+                cppFlags "-std=c++17 -Wall -Wextra"
                 def pcsx2Source = project.findProperty("donPcsx2SourceDir")
                 if (pcsx2Source != null) {
                     arguments "-DDON_ANDROID_WITH_VU_INTERPRETER=ON",

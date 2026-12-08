@@ -223,10 +223,6 @@ int don_vu1_set_option(int option, int value)
 		default:
 			return 1;
 	}
-	const bool changed = (option == DON_VU_OPT_CLAMP_MODE && s_clamp_mode != value) ||
-						 (option == DON_VU_OPT_FLAG_HACK && s_flag_hack != (value != 0)) ||
-						 (option == DON_VU_OPT_IBIT_HACK && s_ibit_hack != (value != 0)) ||
-						 (option == DON_VU_OPT_XGKICK_HACK && s_xgkick_hack != (value != 0));
 	if (clamp)
 		*clamp = value;
 	else if (option == DON_VU_OPT_FLAG_HACK)
