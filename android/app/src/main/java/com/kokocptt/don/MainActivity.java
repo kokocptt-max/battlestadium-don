@@ -157,8 +157,13 @@ public final class MainActivity extends Activity {
 
     private void refreshRunButton() {
         boolean bootReady = new File(getFilesDir(), BOOT_ELF_NAME).isFile();
-        runButton.setEnabled(bootReady);
-        runButton.setText(bootReady ? "JALANKAN RUNTIME PS2" : "ELF PS2 BELUM SIAP");
+        // A valid boot ELF is only an input artifact, not proof that the PS2
+        // execution core and GS renderer are available. Keep launch disabled
+        // until the Android runtime bridge is actually integrated and tested.
+        runButton.setEnabled(false);
+        runButton.setText(bootReady
+                ? "RUNTIME PS2 BELUM TERINTEGRASI"
+                : "ELF PS2 BELUM SIAP");
     }
 
     private void launchNativeRuntime() {
