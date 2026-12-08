@@ -4,7 +4,7 @@ project(don_android LANGUAGES CXX)
 add_library(don_android SHARED native-lib.cpp)
 target_compile_features(don_android PRIVATE cxx_std_17)
 target_compile_options(don_android PRIVATE -Wall -Wextra -Werror)
-target_link_libraries(don_android PRIVATE android log)
+target_link_libraries(don_android PRIVATE android log dl)
 
 # The interpreter remains a separate ARM64-only library. It is linked into the
 # APK only when the CI/local build explicitly provides the pinned PCSX2 source.
