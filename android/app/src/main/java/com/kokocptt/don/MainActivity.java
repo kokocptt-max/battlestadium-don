@@ -15,6 +15,10 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ScrollView;
@@ -39,13 +43,15 @@ public final class MainActivity extends Activity {
 
     private static final int REQUEST_OPEN_ISO = 4101;
     private static final String PREFS_NAME = "don_android";
-    private static final String PREF_ISO_URI = "selected_iso_uri";
+    private static final String PREF_ISO_NAME = "imported_iso_name";
+    private static final String PREF_ISO_SIZE = "imported_iso_size";
+    private static final String GAME_DIR_NAME = "game_data";
+    private static final String ISO_FILE_NAME = "disc.iso";
 
     private TextView statusView;
     private Button isoButton;
     private Button runButton;
     private static final String BOOT_ELF_NAME = "SLPS_256.75";
-    private Uri selectedIsoUri;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -144,11 +150,17 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private File importedIsoFile() {
+        File directory = new File(getFilesDir(), GAME_DIR_NAME);
+        if (!directory.exists() && !directory.mkdirs()) return null;
+        return new File(directory, ISO_FILE_NAME);
+    }
+
     private void openIsoPicker() {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("*/*");
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         startActivityForResult(intent, REQUEST_OPEN_ISO);
     }
 
@@ -156,74 +168,121 @@ public final class MainActivity extends Activity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode != REQUEST_OPEN_ISO || resultCode != RESULT_OK || data == null || data.getData() == null) return;
-        Uri uri = data.getData();
-        try {
-            getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            String isoReport;
-            try (android.os.ParcelFileDescriptor descriptor = getContentResolver().openFileDescriptor(uri, "r")) {
-                if (descriptor == null) throw new java.io.IOException("Dokumen tidak dapat dibuka");
-                isoReport = nativeInspectIso(descriptor.getFd());
-                if (isoReport.contains("File boot terdeteksi")) {
-                    isoReport += "\n" + nativeExtractBootElf(descriptor.getFd(), getFilesDir().getAbsolutePath());
-                }
-            }
-            selectedIsoUri = uri;
-            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putString(PREF_ISO_URI, uri.toString()).apply();
-            updateIsoStatus(uri, isoReport);
-        } catch (Exception error) {
-            statusView.setText("Gagal mengakses file ISO: " + error.getMessage());
-            refreshRunButton();
+        final Uri sourceUri = data.getData();
+        isoButton.setEnabled(false);
+        runButton.setEnabled(false);
+        statusView.setText("Mengimpor ISO ke penyimpanan internal aplikasi...\nJangan tutup aplikasi.");
+        new Thread(() -> importIso(sourceUri)).start();
+    }
+
+    private void importIso(Uri sourceUri) {
+        File target = importedIsoFile();
+        if (target == null) {
+            showImportResult("Gagal membuat folder data game internal.");
+            return;
         }
+        File temp = new File(target.getParentFile(), ISO_FILE_NAME + ".part");
+        try {
+            long copied = 0L;
+            try (InputStream input = getContentResolver().openInputStream(sourceUri);
+                 OutputStream output = new FileOutputStream(temp, false)) {
+                if (input == null) throw new java.io.IOException("File ISO tidak dapat dibuka.");
+                byte[] buffer = new byte[1024 * 1024];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    output.write(buffer, 0, count);
+                    copied += count;
+                }
+                output.flush();
+                ((FileOutputStream) output).getFD().sync();
+            }
+            if (copied < 2048L) throw new java.io.IOException("File terlalu kecil untuk ISO PS2.");
+            String report;
+            try (android.os.ParcelFileDescriptor descriptor =
+                         android.os.ParcelFileDescriptor.open(temp, android.os.ParcelFileDescriptor.MODE_READ_ONLY)) {
+                report = nativeInspectIso(descriptor.getFd());
+                if (!report.contains("File boot terdeteksi")) {
+                    throw new java.io.IOException("ISO tidak berisi boot file PS2 yang dikenali.\n" + report);
+                }
+                report += "\n" + nativeExtractBootElf(descriptor.getFd(), getFilesDir().getAbsolutePath());
+            }
+            if (!report.contains("berhasil diekstrak dan divalidasi")) {
+                throw new java.io.IOException("Ekstraksi ELF tidak berhasil.\n" + report);
+            }
+            if (target.exists() && !target.delete()) throw new java.io.IOException("Tidak dapat mengganti ISO lama.");
+            if (!temp.renameTo(target)) throw new java.io.IOException("Gagal menyimpan ISO hasil impor.");
+            String name = queryDisplayName(sourceUri);
+            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                    .putString(PREF_ISO_NAME, name)
+                    .putLong(PREF_ISO_SIZE, copied)
+                    .apply();
+            showImportResult("Impor selesai. ISO tersimpan di penyimpanan internal aplikasi.\n"
+                    + "Nama: " + name + "\nUkuran: " + formatSize(copied)
+                    + "\nLokasi: " + target.getAbsolutePath() + "\n" + report);
+        } catch (Exception error) {
+            temp.delete();
+            showImportResult("Impor ISO gagal: " + error.getMessage());
+        }
+    }
+
+    private String queryDisplayName(Uri uri) {
+        try (Cursor cursor = getContentResolver().query(uri,
+                new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (index >= 0 && !cursor.isNull(index)) return cursor.getString(index);
+            }
+        } catch (Exception ignored) { }
+        return "disc.iso";
+    }
+
+    private String formatSize(long bytes) {
+        return bytes >= 1073741824L
+                ? String.format(java.util.Locale.US, "%.2f GB", bytes / 1073741824.0)
+                : String.format(java.util.Locale.US, "%.1f MB", bytes / 1048576.0);
+    }
+
+    private void showImportResult(String message) {
+        runOnUiThread(() -> {
+            isoButton.setEnabled(true);
+            statusView.setText(message);
+            refreshRunButton();
+            isoButton.setText(new File(getFilesDir(), GAME_DIR_NAME + "/" + ISO_FILE_NAME).isFile()
+                    ? "GANTI ISO PS2" : "PILIH ISO PS2");
+        });
     }
 
     private void restoreSelectedIso() {
-        String saved = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString(PREF_ISO_URI, null);
-        if (saved == null) {
-            statusView.setText(nativeStatus() + "\n" + nativeProbeRunner() + "\nBelum ada ISO yang dipilih.");
+        File iso = importedIsoFile();
+        if (iso == null || !iso.isFile()) {
+            statusView.setText(nativeStatus() + "\n" + nativeProbeRunner()
+                    + "\nBelum ada ISO yang diimpor. Pilih ISO satu kali untuk menyimpannya di aplikasi.");
+            isoButton.setText("PILIH ISO PS2");
             return;
         }
+        String name = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                .getString(PREF_ISO_NAME, "disc.iso");
+        long size = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                .getLong(PREF_ISO_SIZE, iso.length());
         try {
-            Uri uri = Uri.parse(saved);
-            String isoReport;
-            try (android.os.ParcelFileDescriptor descriptor = getContentResolver().openFileDescriptor(uri, "r")) {
-                if (descriptor == null) throw new java.io.IOException("Dokumen tidak tersedia");
-                isoReport = nativeInspectIso(descriptor.getFd());
-                if (isoReport.contains("File boot terdeteksi")) {
-                    isoReport += "\n" + nativeExtractBootElf(descriptor.getFd(), getFilesDir().getAbsolutePath());
+            String report;
+            try (android.os.ParcelFileDescriptor descriptor =
+                         android.os.ParcelFileDescriptor.open(iso, android.os.ParcelFileDescriptor.MODE_READ_ONLY)) {
+                report = nativeInspectIso(descriptor.getFd());
+                File elf = new File(getFilesDir(), BOOT_ELF_NAME);
+                if (report.contains("File boot terdeteksi") && !elf.isFile()) {
+                    report += "\n" + nativeExtractBootElf(descriptor.getFd(), getFilesDir().getAbsolutePath());
+                } else if (elf.isFile()) {
+                    report += "\nELF boot sudah tersedia di penyimpanan internal aplikasi.";
                 }
             }
-            selectedIsoUri = uri;
-            updateIsoStatus(uri, isoReport);
+            isoButton.setText("GANTI ISO PS2");
+            statusView.setText("ISO tersimpan di aplikasi: " + name + "\n" + formatSize(size)
+                    + "\nTidak perlu memilih ISO lagi.\n" + report);
         } catch (Exception error) {
-            selectedIsoUri = null;
-            statusView.setText("Akses ISO sebelumnya tidak tersedia. Pilih ulang file ISO.");
-            refreshRunButton();
+            statusView.setText("ISO internal tidak dapat dibaca: " + error.getMessage()
+                    + "\nPilih ulang ISO untuk mengimpor kembali.");
         }
-    }
-
-    private void updateIsoStatus(Uri uri, String isoReport) {
-        String displayName = "ISO PS2";
-        String sizeText = "ukuran tidak diketahui";
-        try (Cursor cursor = getContentResolver().query(uri,
-                new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE}, null, null, null)) {
-            if (cursor != null && cursor.moveToFirst()) {
-                int nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
-                if (nameIndex >= 0 && !cursor.isNull(nameIndex)) displayName = cursor.getString(nameIndex);
-                int sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE);
-                if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) {
-                    long bytes = cursor.getLong(sizeIndex);
-                    sizeText = bytes >= 1073741824L
-                            ? String.format(java.util.Locale.US, "%.2f GB", bytes / 1073741824.0)
-                            : String.format(java.util.Locale.US, "%.1f MB", bytes / 1048576.0);
-                }
-            }
-        } catch (Exception ignored) {
-            // Some document providers do not expose metadata.
-        }
-        isoButton.setText("GANTI ISO PS2");
-        refreshRunButton();
-        statusView.setText("ISO dipilih: " + displayName + "\n" + sizeText
-                + "\n" + isoReport);
     }
 
     private void hideSystemUi() {
