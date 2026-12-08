@@ -9,6 +9,7 @@ on:
       - agent/T-ANDROID-004
     paths:
       - "android/**"
+      - "src/vubridge/android/**"
       - ".github/workflows/android-arm64-smoke.yml"
   workflow_dispatch:
 
@@ -17,12 +18,18 @@ permissions:
 
 jobs:
   build-android:
-    name: Build Android ARM64 host shell APK
+    name: Build Android ARM64 host shell
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+
+      - name: Fetch pinned PCSX2 interpreter sources
+        run: |
+          git clone --filter=blob:none --recurse-submodules https://github.com/PCSX2/pcsx2.git third_party/pcsx2
+          git -C third_party/pcsx2 checkout --detach fd9d310ccbb6b8b62c976da8886a3c8fd3a10ff3
+          git -C third_party/pcsx2 submodule update --init --recursive
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -44,17 +51,18 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build debug APK
+      - name: Build debug APK with VU interpreter
         working-directory: android
-        run: gradle --no-daemon :app:assembleDebug
+        run: gradle --no-daemon -PdonPcsx2SourceDir="$GITHUB_WORKSPACE/third_party/pcsx2" :app:assembleDebug
 
-      - name: Verify ARM64 native host library
+      - name: Verify ARM64 native libraries
         working-directory: android
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -f "$APK"
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libdon_android.so"
-          if unzip -Z1 "$APK" | grep -E '^lib/[^/]+/libdon_android\.so$' | grep -v '^lib/arm64-v8a/'; then
+          unzip -l "$APK" | grep -F "lib/arm64-v8a/libdon_vu_interpreter.so"
+          if unzip -Z1 "$APK" | grep -E '^lib/[^/]+/lib(don_android|don_vu_interpreter)\.so$' | grep -v '^lib/arm64-v8a/'; then
             echo "Unexpected native ABI found"
             exit 1
           fi
@@ -62,7 +70,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: don-android-arm64-host-shell-debug
+          name: don-android-arm64-vu-host-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
