@@ -55,14 +55,14 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     continue
   fi
   patch="$ROOT/patches/pcsx2/$line"
-  if git -C "$DIR" apply --reverse --check "$patch" 2>/dev/null; then
+  if git -C "$DIR" apply --recount --reverse --check "$patch" 2>/dev/null; then
     echo "already applied: $line"
-  elif git -C "$DIR" apply --check "$patch" 2>/dev/null; then
-    git -C "$DIR" apply "$patch"
+  elif git -C "$DIR" apply --recount --check "$patch" 2>/dev/null; then
+    git -C "$DIR" apply --recount "$patch"
     echo "applied: $line"
   else
     echo "DOES NOT APPLY: $line" >&2
-    git -C "$DIR" apply --check "$patch" || true
+    git -C "$DIR" apply --recount --check "$patch" || true
     exit 1
   fi
 done < "$ROOT/patches/pcsx2/series"
