@@ -40,7 +40,7 @@ diff --git a/cmake/BuildParameters.cmake b/cmake/BuildParameters.cmake
 +	if(LINUX AND NOT ANDROID)
  		detect_page_size()
  		list(APPEND PCSX2_DEFS OVERRIDE_HOST_PAGE_SIZE=${HOST_PAGE_SIZE})
-@@ -140,4 +148,4 @@
+@@ -140,3 +148,3 @@
  else()
 -	message(FATAL_ERROR "Unsupported architecture: ${CMAKE_HOST_SYSTEM_PROCESSOR}")
 +	message(FATAL_ERROR "Unsupported architecture: ${PCSX2_TARGET_PROCESSOR}")
