@@ -7,6 +7,7 @@ on:
     paths:
       - "patches/ps2recomp/**"
       - "tools/setup/fetch_ps2recomp.sh"
+      - "tools/setup/fetch_pcsx2.sh"
       - "android/**"
       - "patches/pcsx2/**"
       - "src/gsbridge/**"
