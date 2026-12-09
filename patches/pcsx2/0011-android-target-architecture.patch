@@ -20,7 +20,7 @@ diff --git a/cmake/BuildParameters.cmake b/cmake/BuildParameters.cmake
 +   "${PCSX2_TARGET_PROCESSOR}" STREQUAL "AMD64" OR "${CMAKE_OSX_ARCHITECTURES}" STREQUAL "x86_64")
  	# Multi-ISA only exists on x86.
  	option(DISABLE_ADVANCE_SIMD "Disable advance use of SIMD (SSE2+ & AVX)" OFF)
-@@ -108,6 +116,6 @@
+@@ -106,6 +114,6 @@
  		else()
  			# Can't use march=native on Apple Silicon.
 -			if(NOT APPLE OR "${CMAKE_HOST_SYSTEM_PROCESSOR}" STREQUAL "x86_64")
