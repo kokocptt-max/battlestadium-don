@@ -8,3 +8,4 @@
 0008-texture-replacements-serial-override.patch
 0009-android-vulkan-native-window.patch
 0010-android-platform-detection.patch
+0011-android-target-architecture.patch
