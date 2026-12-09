@@ -54,6 +54,62 @@ while IFS= read -r line || [[ -n "$line" ]]; do
   if [[ -z "$line" ]]; then
     continue
   fi
+  if [[ "$line" == "0011-android-target-architecture.patch" ]]; then
+    # Apply this after 0005, which edits the same CMake file. Exact replacements
+    # avoid brittle unified-diff context across the ordered patch series.
+    python3 - "$DIR/cmake/BuildParameters.cmake" <<'PY'
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+
+replacements = [
+    (
+        'if("${CMAKE_HOST_SYSTEM_PROCESSOR}" STREQUAL "x86_64" OR "${CMAKE_HOST_SYSTEM_PROCESSOR}" STREQUAL "amd64" OR\n'
+        '   "${CMAKE_HOST_SYSTEM_PROCESSOR}" STREQUAL "AMD64" OR "${CMAKE_OSX_ARCHITECTURES}" STREQUAL "x86_64")',
+        'set(PCSX2_TARGET_PROCESSOR "${CMAKE_SYSTEM_PROCESSOR}")\n'
+        'if(NOT PCSX2_TARGET_PROCESSOR)\n'
+        '\tset(PCSX2_TARGET_PROCESSOR "${CMAKE_HOST_SYSTEM_PROCESSOR}")\n'
+        'endif()\n'
+        'if(ANDROID AND ANDROID_ABI STREQUAL "arm64-v8a")\n'
+        '\tset(PCSX2_TARGET_PROCESSOR "aarch64")\n'
+        'endif()\n\n'
+        'if("${PCSX2_TARGET_PROCESSOR}" STREQUAL "x86_64" OR "${PCSX2_TARGET_PROCESSOR}" STREQUAL "amd64" OR\n'
+        '   "${PCSX2_TARGET_PROCESSOR}" STREQUAL "AMD64" OR "${CMAKE_OSX_ARCHITECTURES}" STREQUAL "x86_64")'
+    ),
+    ('if(NOT APPLE OR "${CMAKE_HOST_SYSTEM_PROCESSOR}" STREQUAL "x86_64")',
+     'if(NOT APPLE OR "${PCSX2_TARGET_PROCESSOR}" STREQUAL "x86_64")'),
+    ('elseif("${CMAKE_HOST_SYSTEM_PROCESSOR}" STREQUAL "arm64" OR "${CMAKE_HOST_SYSTEM_PROCESSOR}" STREQUAL "aarch64" OR',
+     'elseif("${PCSX2_TARGET_PROCESSOR}" STREQUAL "arm64" OR "${PCSX2_TARGET_PROCESSOR}" STREQUAL "aarch64" OR'),
+    ('message(STATUS "Building for Apple Silicon (ARM64).")',
+     'message(STATUS "Building for ARM64 target (${PCSX2_TARGET_PROCESSOR}).")'),
+    ('if(LINUX)\n\t\tdetect_page_size()',
+     'if(LINUX AND NOT ANDROID)\n\t\tdetect_page_size()'),
+    ('message(FATAL_ERROR "Unsupported architecture: ${CMAKE_HOST_SYSTEM_PROCESSOR}")',
+     'message(FATAL_ERROR "Unsupported architecture: ${PCSX2_TARGET_PROCESSOR}")'),
+]
+
+if "set(PCSX2_TARGET_PROCESSOR "${CMAKE_SYSTEM_PROCESSOR}")" in text:
+    print("already applied: 0011-android-target-architecture.patch")
+    raise SystemExit(0)
+
+for before, after in replacements:
+    count = text.count(before)
+    if count != 1:
+        raise SystemExit(
+            f"Android architecture patch refused: expected one exact match, found {count}: {before[:100]!r}"
+        )
+    text = text.replace(before, after, 1)
+
+if "if(LINUX AND NOT ANDROID)" not in text or 'message(FATAL_ERROR "Unsupported architecture: ${PCSX2_TARGET_PROCESSOR}")' not in text:
+    raise SystemExit("Android architecture patch validation failed")
+
+path.write_text(text)
+print("applied: 0011-android-target-architecture.patch")
+PY
+    continue
+  fi
   patch="$ROOT/patches/pcsx2/$line"
   if git -C "$DIR" apply --recount --reverse --check "$patch" 2>/dev/null; then
     echo "already applied: $line"
