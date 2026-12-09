@@ -9,6 +9,7 @@ on:
       - "tools/setup/fetch_ps2recomp.sh"
       - "android/**"
       - "patches/pcsx2/**"
+      - "src/gsbridge/**"
       - "tools/android/**"
       - ".github/workflows/android-runtime-arm64.yml"
       - ".github/workflows/android-arm64-smoke.yml"
@@ -190,5 +191,67 @@ jobs:
         with:
           name: don-android-arm64-runtime-bundled-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  build-gs-android:
+    name: Build PCSX2 GS bridge for Android ARM64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v4
+
+      - name: Fetch pinned PCSX2 and apply Android GS patches
+        run: bash tools/setup/fetch_pcsx2.sh
+
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install pinned Android NDK and CMake
+        run: sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - name: Configure PCSX2 GS bridge for Android ARM64
+        run: |
+          cmake -S third_party/pcsx2 -B build/android-don-gs -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/27.2.12479018/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-26 \
+            -DANDROID_STL=c++_shared \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DENABLE_QT_UI=OFF \
+            -DENABLE_TESTS=OFF \
+            -DUSE_VULKAN=ON \
+            -DUSE_OPENGL=OFF \
+            -DX11_API=OFF \
+            -DWAYLAND_API=OFF \
+            -DENABLE_SETCAP=OFF \
+            -DDISABLE_ADVANCE_SIMD=ON \
+            "-DDON_GS_BRIDGE_SOURCE_DIR=$GITHUB_WORKSPACE/src/gsbridge"
+
+      - name: Build Android GS shared library
+        run: cmake --build build/android-don-gs --target don_gs --parallel 2
+
+      - name: Verify Android GS library and exported API
+        shell: bash
+        run: |
+          set -euo pipefail
+          GS="build/android-don-gs/don-gs-bridge/libdon_gs.so"
+          READELF="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          NM="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+          test -s "$GS"
+          "$READELF" -h "$GS" | grep -E 'Machine:.*AArch64'
+          "$NM" -D --defined-only "$GS" | grep -E '[[:space:]]don_gs_open$'
+          test -d build/android-don-gs/don-gs-bridge/resources
+
+      - name: Upload Android GS bridge library
+        uses: actions/upload-artifact@v4
+        with:
+          name: don-gs-android-arm64
+          path: |
+            build/android-don-gs/don-gs-bridge/libdon_gs.so
+            build/android-don-gs/don-gs-bridge/resources/
           if-no-files-found: error
           retention-days: 7
