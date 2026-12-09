@@ -20,7 +20,7 @@ diff --git a/cmake/BuildParameters.cmake b/cmake/BuildParameters.cmake
 +   "${PCSX2_TARGET_PROCESSOR}" STREQUAL "AMD64" OR "${CMAKE_OSX_ARCHITECTURES}" STREQUAL "x86_64")
  	# Multi-ISA only exists on x86.
  	option(DISABLE_ADVANCE_SIMD "Disable advance use of SIMD (SSE2+ & AVX)" OFF)
-@@ -108,4 +116,4 @@
+@@ -108,6 +116,6 @@
  		else()
  			# Can't use march=native on Apple Silicon.
 -			if(NOT APPLE OR "${CMAKE_HOST_SYSTEM_PROCESSOR}" STREQUAL "x86_64")
@@ -28,7 +28,7 @@ diff --git a/cmake/BuildParameters.cmake b/cmake/BuildParameters.cmake
  				add_compile_options("-march=native")
  			endif()
  		endif()
-@@ -113,3 +121,3 @@
+@@ -113,4 +121,4 @@
 -	elseif("${CMAKE_HOST_SYSTEM_PROCESSOR}" STREQUAL "arm64" OR "${CMAKE_HOST_SYSTEM_PROCESSOR}" STREQUAL "aarch64" OR
 +	elseif("${PCSX2_TARGET_PROCESSOR}" STREQUAL "arm64" OR "${PCSX2_TARGET_PROCESSOR}" STREQUAL "aarch64" OR
  	       "${CMAKE_OSX_ARCHITECTURES}" STREQUAL "arm64")
@@ -40,7 +40,7 @@ diff --git a/cmake/BuildParameters.cmake b/cmake/BuildParameters.cmake
 +	if(LINUX AND NOT ANDROID)
  		detect_page_size()
  		list(APPEND PCSX2_DEFS OVERRIDE_HOST_PAGE_SIZE=${HOST_PAGE_SIZE})
-@@ -140,3 +148,3 @@
+@@ -140,4 +148,4 @@
  else()
 -	message(FATAL_ERROR "Unsupported architecture: ${CMAKE_HOST_SYSTEM_PROCESSOR}")
 +	message(FATAL_ERROR "Unsupported architecture: ${PCSX2_TARGET_PROCESSOR}")
