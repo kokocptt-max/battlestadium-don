@@ -27,7 +27,9 @@ target_compile_definitions(don_gs PRIVATE DON_GS_BUILD=1)
 target_link_libraries(don_gs PRIVATE PCSX2_FLAGS PCSX2)
 
 # D11: the library exposes only a C API and does not depend on the host's C++ runtime.
-if(NOT MSVC)
+# Android NDK uses libc++_shared supplied by the app; static-libstdc++/libgcc
+# are desktop GNU toolchain options and are not valid Android runtime dependencies.
+if(NOT MSVC AND NOT ANDROID)
 	target_link_options(don_gs PRIVATE -static-libstdc++ -static-libgcc)
 endif()
 
