@@ -28,7 +28,7 @@ diff --git a/cmake/BuildParameters.cmake b/cmake/BuildParameters.cmake
  				add_compile_options("-march=native")
  			endif()
  		endif()
-@@ -113,4 +121,4 @@
+@@ -113,3 +121,3 @@
 -	elseif("${CMAKE_HOST_SYSTEM_PROCESSOR}" STREQUAL "arm64" OR "${CMAKE_HOST_SYSTEM_PROCESSOR}" STREQUAL "aarch64" OR
 +	elseif("${PCSX2_TARGET_PROCESSOR}" STREQUAL "arm64" OR "${PCSX2_TARGET_PROCESSOR}" STREQUAL "aarch64" OR
  	       "${CMAKE_OSX_ARCHITECTURES}" STREQUAL "arm64")
