@@ -347,6 +347,10 @@ jobs:
           mv libwebp_merged.a libwebp.a
           test -s libwebp.a
 
+      - name: Build remaining PCSX2 dependencies for Android ARM64
+        shell: bash
+        run: bash tools/android/build_pcsx2_deps.sh "$ANDROID_DEPS_PREFIX" "$RUNNER_TEMP/android-deps-work"
+
       - name: Configure PCSX2 GS bridge for Android ARM64
         run: |
           cmake -S third_party/pcsx2 -B build/android-don-gs -G Ninja \
@@ -366,6 +370,12 @@ jobs:
             -DLZ4_INCLUDE_DIR="$ANDROID_DEPS_PREFIX/include" \
             -DWebP_LIBRARY="$ANDROID_DEPS_PREFIX/lib/libwebp.a" \
             -DWebP_INCLUDE_DIR="$ANDROID_DEPS_PREFIX/include" \
+            -DCMAKE_FIND_ROOT_PATH="$ANDROID_DEPS_PREFIX" \
+            -DSHADERC_LIBRARY="$ANDROID_HOME/ndk/27.2.12479018/sources/third_party/shaderc/libs/c++_shared/arm64-v8a/libshaderc.a" \
+            -DSHADERC_INCLUDE_DIR="$ANDROID_HOME/ndk/27.2.12479018/sources/third_party/shaderc/include" \
+            -DPCAP_LIBRARY="$ANDROID_DEPS_PREFIX/lib/libpcap.a" \
+            -DPCAP_INCLUDE_DIR="$ANDROID_DEPS_PREFIX/include" \
+            -DUSE_BACKTRACE=OFF \
             -DENABLE_QT_UI=OFF \
             -DENABLE_TESTS=OFF \
             -DUSE_VULKAN=ON \

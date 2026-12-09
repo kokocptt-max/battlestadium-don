@@ -1,0 +1,53 @@
+# Android: do not search for, or link, desktop-Linux-only services.
+#
+# What it fixes: PCSX2 treats every UNIX that is not Apple as desktop Linux and requires
+# Fontconfig, D-Bus, X11 (and, when enabled, udev and libbacktrace). Android provides none of
+# them and the Android GS bridge does not use them, so the configure step stopped there and
+# `common` linked the non-existent targets X11::X11, X11::Xrandr and X11::Xi.
+# Desktop Linux, Windows and macOS behavior is unchanged (every change is guarded by ANDROID).
+# Verified: Android ARM64 configure in .github/workflows/android-runtime-arm64.yml (see
+# docs/journal/067-android-gs-bridge-dependencies.md for the result).
+diff --git a/cmake/SearchForStuff.cmake b/cmake/SearchForStuff.cmake
+--- a/cmake/SearchForStuff.cmake
++++ b/cmake/SearchForStuff.cmake
+@@ -53,7 +53,9 @@
+ 	## Use CheckLib package to find module
+ 	include(CheckLib)
+ 
+-	if(UNIX AND NOT APPLE)
++	# Fontconfig, udev, X11, Wayland, libbacktrace and D-Bus are desktop Linux services.
++	# Android has none of them, so they are not searched for there.
++	if(UNIX AND NOT APPLE AND NOT ANDROID)
+ 		find_package(Fontconfig REQUIRED)
+ 		if(LINUX)
+ 			check_lib(LIBUDEV libudev libudev.h)
+diff --git a/common/CMakeLists.txt b/common/CMakeLists.txt
+--- a/common/CMakeLists.txt
++++ b/common/CMakeLists.txt
+@@ -163,15 +163,17 @@
+ 		Linux/LnxThreads.cpp
+ 		Linux/LnxMisc.cpp
+ 	)
+-	target_include_directories(common PRIVATE
+-		${DBUS_INCLUDE_DIRS}
+-	)
+-	target_link_libraries(common PRIVATE
+-		${DBUS_LINK_LIBRARIES}
+-		X11::X11
+-		X11::Xrandr
+-		X11::Xi
+-	)
++	if(NOT ANDROID)
++		target_include_directories(common PRIVATE
++			${DBUS_INCLUDE_DIRS}
++		)
++		target_link_libraries(common PRIVATE
++			${DBUS_LINK_LIBRARIES}
++			X11::X11
++			X11::Xrandr
++			X11::Xi
++		)
++	endif()
+ 	if(USE_BACKTRACE)
+ 		target_compile_definitions(common PRIVATE "HAS_LIBBACKTRACE=1")
+ 		target_link_libraries(common PRIVATE libbacktrace::libbacktrace)
