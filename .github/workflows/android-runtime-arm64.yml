@@ -273,8 +273,8 @@ jobs:
             -DCMAKE_PREFIX_PATH="$ANDROID_DEPS_PREFIX" \
             -DPNG_LIBRARY="$ANDROID_DEPS_PREFIX/lib/libpng16.a" \
             -DPNG_PNG_INCLUDE_DIR="$ANDROID_DEPS_PREFIX/include/libpng16" \
-            -DJPEG_LIBRARY="$ANDROID_DEPS_PREFIX/lib/libjpeg.a" \\
-            -DJPEG_INCLUDE_DIR="$ANDROID_DEPS_PREFIX/include" \\
+            -DJPEG_LIBRARY="$ANDROID_DEPS_PREFIX/lib/libjpeg.a" \
+            -DJPEG_INCLUDE_DIR="$ANDROID_DEPS_PREFIX/include" \
             -DENABLE_QT_UI=OFF \
             -DENABLE_TESTS=OFF \
             -DUSE_VULKAN=ON \
