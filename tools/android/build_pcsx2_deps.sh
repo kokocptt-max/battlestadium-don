@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds, for Android arm64-v8a (API 26), the third-party libraries that PCSX2's CMake requires
 # (cmake/SearchForStuff.cmake) and that neither the NDK nor the earlier CI steps provide:
-# SDL3, FreeType, plutovg, plutosvg, rapidyaml, libcurl and libpcap. libpng, libjpeg-turbo, Zstd,
+# SDL3, FreeType, plutovg, plutosvg, rapidyaml, libcurl, libpcap and shaderc. libpng, libjpeg-turbo, Zstd,
 # LZ4 and libwebp are built by their own steps in .github/workflows/android-runtime-arm64.yml.
 #
 # Everything is static and installed under <prefix>, which the workflow passes to PCSX2's configure
@@ -33,6 +33,17 @@ RAPIDYAML=0.12.1
 RAPIDYAML_SHA256=e9efcdd17f86287748793cf21d106e461fcad8d103a3e5a23632afe93828660d
 CURL_TAG=curl-8_11_1
 LIBPCAP_TAG=libpcap-1.10.5
+# shaderc 2026.2 with the exact third-party commits PCSX2 v2.8.2 pins (tools/container/build-deps.sh).
+SHADERC=2026.2
+SHADERC_SHA256=f924178e75e3293082481b25ed64d5e48a795b479dac3bd3c83d23070855df42
+SHADERC_GLSLANG=275822a6261ee689aadb1da5f09a0ec2f058685c
+SHADERC_GLSLANG_SHA256=971848a1cc639ce8dc244e778b17efe0f690e32ac398a75e31d1c67ad06d3e0a
+SHADERC_SPIRVHEADERS=58006c901d1d5c37dece6b6610e9af87fa951375
+SHADERC_SPIRVHEADERS_SHA256=a6cb1b300bb8171795e116457e858e555334749f9cacaed8068ae0ef8681110c
+SHADERC_SPIRVTOOLS=6337eb62cadd7d124ac6789bf39c0f71148f0a73
+SHADERC_SPIRVTOOLS_SHA256=e156be0bd81c8812f1bff8e520422bfa9df61b3045587b9eb483185f1074a7b2
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+SHADERC_PATCH="$ROOT/third_party/pcsx2/.github/workflows/scripts/common/shaderc-changes.patch"
 
 test -f "$NDK/build/cmake/android.toolchain.cmake" || { echo "error: NDK not found at $NDK" >&2; exit 1; }
 mkdir -p "$PREFIX" "$WORK"
@@ -116,16 +127,35 @@ build libpcap "$WORK/libpcap" \
   -DDISABLE_NETMAP=ON -DDISABLE_USB=ON -DENABLE_REMOTE=OFF
 need "$PREFIX/lib/libpcap.a" "$PREFIX/include/pcap.h"
 
-# Shaderc: the NDK ships a prebuilt static libshaderc and its headers. PCSX2's own shaderc patch
-# only removes the static and glslc targets from the build; it does not change the API.
-SHADERC_NDK="$NDK/sources/third_party/shaderc"
-SHADERC_LIB="$(find "$SHADERC_NDK" -path '*c++_shared*' -path '*arm64-v8a*' -name 'libshaderc.a' 2>/dev/null | head -n1)"
-if [[ -z "$SHADERC_LIB" || ! -s "$SHADERC_NDK/include/shaderc/shaderc.h" ]]; then
-  echo "error: the NDK at $NDK has no usable shaderc (libshaderc.a for arm64-v8a + shaderc/shaderc.h). Layout found:" >&2
-  find "$SHADERC_NDK" -maxdepth 5 2>/dev/null | head -n 60 >&2 || true
-  exit 1
-fi
-echo "ANDROID_SHADERC_LIBRARY=$SHADERC_LIB" > "$PREFIX/shaderc.env"
-echo "ANDROID_SHADERC_INCLUDE_DIR=$SHADERC_NDK/include" >> "$PREFIX/shaderc.env"
+# Shaderc. The NDK only carries shaderc *sources* for ndk-build (no prebuilt library), so it is built
+# from the release PCSX2 pins. PCSX2's own patch (from its tree, fetched by tools/setup/fetch_pcsx2.sh)
+# keeps only the shared library; it does not change the API. The result is libshaderc_shared.so, which
+# the GS library will need next to it at run time.
+test -f "$SHADERC_PATCH" || { echo "error: $SHADERC_PATCH is missing; run tools/setup/fetch_pcsx2.sh first" >&2; exit 1; }
+fetch_tarball() { # <sha256> <file> <url>
+  curl -fsSL --retry 5 --retry-delay 5 -o "$WORK/$2" "$3"
+  echo "$1  $WORK/$2" | sha256sum --check --strict -
+}
+fetch_tarball "$SHADERC_SHA256" shaderc.tar.gz \
+  "https://github.com/google/shaderc/archive/v$SHADERC/shaderc-$SHADERC.tar.gz"
+fetch_tarball "$SHADERC_GLSLANG_SHA256" glslang.tar.gz \
+  "https://github.com/KhronosGroup/glslang/archive/$SHADERC_GLSLANG/shaderc-glslang-$SHADERC_GLSLANG.tar.gz"
+fetch_tarball "$SHADERC_SPIRVHEADERS_SHA256" spirv-headers.tar.gz \
+  "https://github.com/KhronosGroup/SPIRV-Headers/archive/$SHADERC_SPIRVHEADERS/shaderc-spirv-headers-$SHADERC_SPIRVHEADERS.tar.gz"
+fetch_tarball "$SHADERC_SPIRVTOOLS_SHA256" spirv-tools.tar.gz \
+  "https://github.com/KhronosGroup/SPIRV-Tools/archive/$SHADERC_SPIRVTOOLS/shaderc-spirv-tools-$SHADERC_SPIRVTOOLS.tar.gz"
+tar -C "$WORK" -xf "$WORK/shaderc.tar.gz"
+SHADERC_SRC="$WORK/shaderc-$SHADERC"
+tar -C "$SHADERC_SRC/third_party" -xf "$WORK/glslang.tar.gz"
+mv "$SHADERC_SRC/third_party/glslang-$SHADERC_GLSLANG" "$SHADERC_SRC/third_party/glslang"
+tar -C "$SHADERC_SRC/third_party" -xf "$WORK/spirv-headers.tar.gz"
+mv "$SHADERC_SRC/third_party/SPIRV-Headers-$SHADERC_SPIRVHEADERS" "$SHADERC_SRC/third_party/spirv-headers"
+tar -C "$SHADERC_SRC/third_party" -xf "$WORK/spirv-tools.tar.gz"
+mv "$SHADERC_SRC/third_party/SPIRV-Tools-$SHADERC_SPIRVTOOLS" "$SHADERC_SRC/third_party/spirv-tools"
+(cd "$SHADERC_SRC" && patch -p1 < "$SHADERC_PATCH")
+build shaderc "$SHADERC_SRC" \
+  -DSHADERC_SKIP_TESTS=ON -DSHADERC_SKIP_EXAMPLES=ON -DSHADERC_SKIP_COPYRIGHT_CHECK=ON \
+  -DSPIRV_SKIP_EXECUTABLES=ON -DSPIRV_SKIP_TESTS=ON -DENABLE_GLSLANG_BINARIES=OFF
+need "$PREFIX/lib/libshaderc_shared.so" "$PREFIX/include/shaderc/shaderc.h"
 
 echo "Android PCSX2 dependencies installed under $PREFIX"
