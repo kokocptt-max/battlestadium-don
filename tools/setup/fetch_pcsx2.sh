@@ -62,6 +62,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     echo "applied: $line"
   else
     echo "DOES NOT APPLY: $line" >&2
+    git -C "$DIR" apply --check "$patch" || true
     exit 1
   fi
 done < "$ROOT/patches/pcsx2/series"
