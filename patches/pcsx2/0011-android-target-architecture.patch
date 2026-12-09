@@ -1,0 +1,47 @@
+# Android target architecture must come from the toolchain target, not the CI host.
+diff --git a/cmake/BuildParameters.cmake b/cmake/BuildParameters.cmake
+--- a/cmake/BuildParameters.cmake
++++ b/cmake/BuildParameters.cmake
+@@ -79,10 +79,18 @@
+ #-------------------------------------------------------------------------------
+ # Select the architecture
+ #-------------------------------------------------------------------------------
+-if("${CMAKE_HOST_SYSTEM_PROCESSOR}" STREQUAL "x86_64" OR "${CMAKE_HOST_SYSTEM_PROCESSOR}" STREQUAL "amd64" OR
+-   "${CMAKE_HOST_SYSTEM_PROCESSOR}" STREQUAL "AMD64" OR "${CMAKE_OSX_ARCHITECTURES}" STREQUAL "x86_64")
++set(PCSX2_TARGET_PROCESSOR "${CMAKE_SYSTEM_PROCESSOR}")
++if(NOT PCSX2_TARGET_PROCESSOR)
++	set(PCSX2_TARGET_PROCESSOR "${CMAKE_HOST_SYSTEM_PROCESSOR}")
++endif()
++if(ANDROID AND ANDROID_ABI STREQUAL "arm64-v8a")
++	set(PCSX2_TARGET_PROCESSOR "aarch64")
++endif()
++
++if("${PCSX2_TARGET_PROCESSOR}" STREQUAL "x86_64" OR "${PCSX2_TARGET_PROCESSOR}" STREQUAL "amd64" OR
++   "${PCSX2_TARGET_PROCESSOR}" STREQUAL "AMD64" OR "${CMAKE_OSX_ARCHITECTURES}" STREQUAL "x86_64")
+ 	# Multi-ISA only exists on x86.
+ 	option(DISABLE_ADVANCE_SIMD "Disable advance use of SIMD (SSE2+ & AVX)" OFF)
+@@ -106,7 +114,7 @@
+ 		else()
+ 			# Can't use march=native on Apple Silicon.
+-			if(NOT APPLE OR "${CMAKE_HOST_SYSTEM_PROCESSOR}" STREQUAL "x86_64")
++			if(NOT APPLE OR "${PCSX2_TARGET_PROCESSOR}" STREQUAL "x86_64")
+ 				add_compile_options("-march=native")
+ 			endif()
+ 		endif()
+@@ -111,8 +119,8 @@
+-	elseif("${CMAKE_HOST_SYSTEM_PROCESSOR}" STREQUAL "arm64" OR "${CMAKE_HOST_SYSTEM_PROCESSOR}" STREQUAL "aarch64" OR
++	elseif("${PCSX2_TARGET_PROCESSOR}" STREQUAL "arm64" OR "${PCSX2_TARGET_PROCESSOR}" STREQUAL "aarch64" OR
+ 	       "${CMAKE_OSX_ARCHITECTURES}" STREQUAL "arm64")
+-		message(STATUS "Building for Apple Silicon (ARM64).")
++		message(STATUS "Building for ARM64 target (${PCSX2_TARGET_PROCESSOR}).")
+ 		set(ARCH_ARM64 TRUE)
+@@ -124,7 +132,7 @@
+-	if(LINUX)
++	if(LINUX AND NOT ANDROID)
+ 		detect_page_size()
+ 		list(APPEND PCSX2_DEFS OVERRIDE_HOST_PAGE_SIZE=${HOST_PAGE_SIZE})
+@@ -138,7 +146,7 @@
+ else()
+-	message(FATAL_ERROR "Unsupported architecture: ${CMAKE_HOST_SYSTEM_PROCESSOR}")
++	message(FATAL_ERROR "Unsupported architecture: ${PCSX2_TARGET_PROCESSOR}")
+ endif()
