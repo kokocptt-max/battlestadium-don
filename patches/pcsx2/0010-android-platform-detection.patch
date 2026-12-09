@@ -2,7 +2,7 @@
 diff --git a/cmake/Pcsx2Utils.cmake b/cmake/Pcsx2Utils.cmake
 --- a/cmake/Pcsx2Utils.cmake
 +++ b/cmake/Pcsx2Utils.cmake
-@@ -12,9 +12,11 @@
+@@ -12,8 +12,10 @@
  	if(WIN32)
  		message(STATUS "Building for Windows.")
  	elseif(APPLE AND NOT IOS)
