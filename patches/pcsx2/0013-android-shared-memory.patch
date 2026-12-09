@@ -1,0 +1,64 @@
+# Android: create the guest memory mapping with ASharedMemory instead of shm_open().
+#
+# What it fixes: common/Linux/LnxHostSys.cpp (HostSys::CreateSharedMemory) calls shm_open() and
+# shm_unlink(), which Android's libc (bionic) does not provide, so `common` did not compile for
+# arm64-v8a. ASharedMemory_create() (API 26, libandroid) is the Android equivalent: it returns an
+# anonymous, already sized file descriptor, so the unlink and ftruncate steps are not needed.
+# Desktop behavior is unchanged (the new code is under __ANDROID__ / ANDROID).
+# Verified: compile of the `common` target in .github/workflows/android-runtime-arm64.yml (see
+# docs/journal/067-android-gs-bridge-dependencies.md for the result). Not run on a device.
+diff --git a/common/Linux/LnxHostSys.cpp b/common/Linux/LnxHostSys.cpp
+--- a/common/Linux/LnxHostSys.cpp
++++ b/common/Linux/LnxHostSys.cpp
+@@ -18,6 +18,9 @@
+ #ifndef __APPLE__
+ #include <ucontext.h>
+ #endif
++#ifdef __ANDROID__
++#include <android/sharedmem.h>
++#endif
+ 
+ #include "fmt/format.h"
+ 
+@@ -63,6 +66,18 @@
+ 
+ void* HostSys::CreateSharedMemory(const char* name, size_t size)
+ {
++#ifdef __ANDROID__
++	// bionic has no shm_open(). ASharedMemory_create() (API 26) returns an anonymous file
++	// descriptor that is already sized, so there is nothing to unlink and no ftruncate().
++	const int fd = ASharedMemory_create(name, size);
++	if (fd < 0)
++	{
++		std::fprintf(stderr, "ASharedMemory_create(%zu) failed: %d\n", size, errno);
++		return nullptr;
++	}
++
++	return reinterpret_cast<void*>(static_cast<intptr_t>(fd));
++#else
+ 	const int fd = shm_open(name, O_CREAT | O_EXCL | O_RDWR, 0600);
+ 	if (fd < 0)
+ 	{
+@@ -81,6 +96,7 @@
+ 	}
+ 
+ 	return reinterpret_cast<void*>(static_cast<intptr_t>(fd));
++#endif
+ }
+ 
+ void HostSys::DestroySharedMemory(void* ptr)
+diff --git a/common/CMakeLists.txt b/common/CMakeLists.txt
+--- a/common/CMakeLists.txt
++++ b/common/CMakeLists.txt
+@@ -163,7 +163,10 @@
+ 		Linux/LnxThreads.cpp
+ 		Linux/LnxMisc.cpp
+ 	)
+-	if(NOT ANDROID)
++	if(ANDROID)
++		# ASharedMemory_create() (HostSys::CreateSharedMemory) lives in libandroid.
++		target_link_libraries(common PRIVATE android)
++	else()
+ 		target_include_directories(common PRIVATE
+ 			${DBUS_INCLUDE_DIRS}
+ 		)

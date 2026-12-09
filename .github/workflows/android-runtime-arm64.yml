@@ -215,7 +215,23 @@ jobs:
       - name: Install pinned Android NDK and CMake
         run: sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
 
+      # The dependency prefix is cached so that a change to the PCSX2 patches or the GS bridge does not
+      # rebuild ten libraries (about 9 minutes). The key covers the dependency script and the patch the
+      # script uses. The libpng, libjpeg-turbo, Zstd, LZ4 and libwebp steps below are not part of the key:
+      # change the `v1` in it when their versions or flags change.
+      - name: Restore Android ARM64 dependency cache
+        id: deps-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/android-arm64-deps
+          key: android-arm64-deps-v1-${{ hashFiles('tools/android/build_pcsx2_deps.sh', 'patches/pcsx2/0012-android-skip-desktop-linux-deps.patch') }}
+
+      - name: Point the build at the dependency prefix
+        shell: bash
+        run: echo "ANDROID_DEPS_PREFIX=$RUNNER_TEMP/android-arm64-deps" >> "$GITHUB_ENV"
+
       - name: Build libpng for Android ARM64
+        if: steps.deps-cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -240,6 +256,7 @@ jobs:
           echo "ANDROID_DEPS_PREFIX=$PREFIX" >> "$GITHUB_ENV"
 
       - name: Build libjpeg-turbo for Android ARM64
+        if: steps.deps-cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -264,6 +281,7 @@ jobs:
           test -s "$PREFIX/include/jpeglib.h"
 
       - name: Build Zstd for Android ARM64
+        if: steps.deps-cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -287,6 +305,7 @@ jobs:
           test -s "$PREFIX/include/zstd.h"
 
       - name: Build LZ4 for Android ARM64
+        if: steps.deps-cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -309,6 +328,7 @@ jobs:
           test -s "$PREFIX/include/lz4.h"
 
       - name: Build libwebp for Android ARM64
+        if: steps.deps-cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -348,8 +368,16 @@ jobs:
           test -s libwebp.a
 
       - name: Build remaining PCSX2 dependencies for Android ARM64
+        if: steps.deps-cache.outputs.cache-hit != 'true'
         shell: bash
         run: bash tools/android/build_pcsx2_deps.sh "$ANDROID_DEPS_PREFIX" "$RUNNER_TEMP/android-deps-work"
+
+      - name: Save Android ARM64 dependency cache
+        if: steps.deps-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/android-arm64-deps
+          key: ${{ steps.deps-cache.outputs.cache-primary-key }}
 
       - name: Configure PCSX2 GS bridge for Android ARM64
         run: |
@@ -387,7 +415,10 @@ jobs:
             "-DDON_GS_BRIDGE_SOURCE_DIR=$GITHUB_WORKSPACE/src/gsbridge"
 
       - name: Build Android GS shared library
-        run: cmake --build build/android-don-gs --target don_gs --parallel 2
+        shell: bash
+        run: |
+          # -k 0: keep going after a failed compile so a single run lists every error.
+          cmake --build build/android-don-gs --target don_gs --parallel "$(nproc)" -- -k 0
 
       - name: Verify Android GS library and exported API
         shell: bash

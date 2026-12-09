@@ -10,3 +10,4 @@
 0010-android-platform-detection.patch
 0011-android-target-architecture.patch
 0012-android-skip-desktop-linux-deps.patch
+0013-android-shared-memory.patch
