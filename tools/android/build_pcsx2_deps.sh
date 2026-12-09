@@ -14,12 +14,15 @@
 # HTTPS or DEV9 networking is out of the Android scope of this repository.
 #
 # Usage: bash tools/android/build_pcsx2_deps.sh <install prefix> <work directory>
-# Needs: ANDROID_HOME (or ANDROID_NDK_ROOT), git, curl, cmake, ninja, sha256sum.
+# Needs: ANDROID_HOME (NDK 27.2.12479018 installed; DON_ANDROID_NDK overrides the path), git, curl, cmake,
+# ninja, sha256sum.
 set -euo pipefail
 
 PREFIX="${1:?usage: build_pcsx2_deps.sh <install prefix> <work directory>}"
 WORK="${2:?usage: build_pcsx2_deps.sh <install prefix> <work directory>}"
-NDK="${ANDROID_NDK_ROOT:-${ANDROID_HOME:?ANDROID_HOME or ANDROID_NDK_ROOT must be set}/ndk/27.2.12479018}"
+# The NDK is the pinned one used by every other Android step of the workflow. ANDROID_NDK_ROOT is not
+# used: on hosted runners it points at the preinstalled NDK, which is a different release.
+NDK="${DON_ANDROID_NDK:-${ANDROID_HOME:?ANDROID_HOME must be set}/ndk/27.2.12479018}"
 JOBS="$(nproc)"
 
 SDL_TAG=release-3.4.12            # SDL 3.4.12 (container: SDL3-3.4.12)
@@ -116,6 +119,13 @@ need "$PREFIX/lib/libpcap.a" "$PREFIX/include/pcap.h"
 # Shaderc: the NDK ships a prebuilt static libshaderc and its headers. PCSX2's own shaderc patch
 # only removes the static and glslc targets from the build; it does not change the API.
 SHADERC_NDK="$NDK/sources/third_party/shaderc"
-need "$SHADERC_NDK/libs/c++_shared/arm64-v8a/libshaderc.a" "$SHADERC_NDK/include/shaderc/shaderc.h"
+SHADERC_LIB="$(find "$SHADERC_NDK" -path '*c++_shared*' -path '*arm64-v8a*' -name 'libshaderc.a' 2>/dev/null | head -n1)"
+if [[ -z "$SHADERC_LIB" || ! -s "$SHADERC_NDK/include/shaderc/shaderc.h" ]]; then
+  echo "error: the NDK at $NDK has no usable shaderc (libshaderc.a for arm64-v8a + shaderc/shaderc.h). Layout found:" >&2
+  find "$SHADERC_NDK" -maxdepth 5 2>/dev/null | head -n 60 >&2 || true
+  exit 1
+fi
+echo "ANDROID_SHADERC_LIBRARY=$SHADERC_LIB" > "$PREFIX/shaderc.env"
+echo "ANDROID_SHADERC_INCLUDE_DIR=$SHADERC_NDK/include" >> "$PREFIX/shaderc.env"
 
 echo "Android PCSX2 dependencies installed under $PREFIX"
