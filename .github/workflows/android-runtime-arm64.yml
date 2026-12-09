@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - agent/T-ANDROID-004
+      - "fix/android-*"
     paths:
       - "patches/ps2recomp/**"
       - "tools/setup/fetch_ps2recomp.sh"
@@ -307,6 +308,45 @@ jobs:
           test -s "$PREFIX/lib/liblz4.a"
           test -s "$PREFIX/include/lz4.h"
 
+      - name: Build libwebp for Android ARM64
+        shell: bash
+        run: |
+          set -euo pipefail
+          NDK="$ANDROID_HOME/ndk/27.2.12479018"
+          PREFIX="$RUNNER_TEMP/android-arm64-deps"
+          # Same release as the desktop container (tools/container/build-deps.sh).
+          git clone --depth 1 --branch v1.6.0 https://github.com/webmproject/libwebp.git "$RUNNER_TEMP/libwebp"
+          cmake -S "$RUNNER_TEMP/libwebp" -B "$RUNNER_TEMP/libwebp-build" -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-26 \
+            -DANDROID_STL=c++_shared \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DWEBP_BUILD_ANIM_UTILS=OFF \
+            -DWEBP_BUILD_CWEBP=OFF \
+            -DWEBP_BUILD_DWEBP=OFF \
+            -DWEBP_BUILD_GIF2WEBP=OFF \
+            -DWEBP_BUILD_IMG2WEBP=OFF \
+            -DWEBP_BUILD_VWEBP=OFF \
+            -DWEBP_BUILD_WEBPINFO=OFF \
+            -DWEBP_BUILD_WEBPMUX=OFF \
+            -DWEBP_BUILD_EXTRAS=OFF
+          cmake --build "$RUNNER_TEMP/libwebp-build" --parallel 2
+          cmake --install "$RUNNER_TEMP/libwebp-build"
+          test -s "$PREFIX/lib/libwebp.a"
+          test -s "$PREFIX/lib/libsharpyuv.a"
+          test -s "$PREFIX/include/webp/decode.h"
+          # PCSX2's FindWebP.cmake links only libwebp. The static libwebp references libsharpyuv,
+          # and the GS library is linked with --no-undefined, so fold sharpyuv into the archive
+          # PCSX2 will find (only the archive is rewritten; the headers are unchanged).
+          AR="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar"
+          cd "$PREFIX/lib"
+          printf 'create libwebp_merged.a\naddlib libwebp.a\naddlib libsharpyuv.a\nsave\nend\n' | "$AR" -M
+          mv libwebp_merged.a libwebp.a
+          test -s libwebp.a
+
       - name: Configure PCSX2 GS bridge for Android ARM64
         run: |
           cmake -S third_party/pcsx2 -B build/android-don-gs -G Ninja \
@@ -324,6 +364,8 @@ jobs:
             -DZstd_INCLUDE_DIR="$ANDROID_DEPS_PREFIX/include" \
             -DLZ4_LIBRARY_RELEASE="$ANDROID_DEPS_PREFIX/lib/liblz4.a" \
             -DLZ4_INCLUDE_DIR="$ANDROID_DEPS_PREFIX/include" \
+            -DWebP_LIBRARY="$ANDROID_DEPS_PREFIX/lib/libwebp.a" \
+            -DWebP_INCLUDE_DIR="$ANDROID_DEPS_PREFIX/include" \
             -DENABLE_QT_UI=OFF \
             -DENABLE_TESTS=OFF \
             -DUSE_VULKAN=ON \
