@@ -2,14 +2,8 @@
 diff --git a/cmake/Pcsx2Utils.cmake b/cmake/Pcsx2Utils.cmake
 --- a/cmake/Pcsx2Utils.cmake
 +++ b/cmake/Pcsx2Utils.cmake
-@@ -12,8 +12,10 @@
- 	if(WIN32)
- 		message(STATUS "Building for Windows.")
- 	elseif(APPLE AND NOT IOS)
- 		message(STATUS "Building for MacOS.")
+@@ -16,2 +16,4 @@
 +	elseif(ANDROID)
 +		message(STATUS "Building for Android.")
  	elseif(LINUX)
  		message(STATUS "Building for Linux.")
- 	elseif(BSD)
- 		message(STATUS "Building for *BSD.")
