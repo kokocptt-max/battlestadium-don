@@ -90,7 +90,7 @@ replacements = [
      'message(FATAL_ERROR "Unsupported architecture: ${PCSX2_TARGET_PROCESSOR}")'),
 ]
 
-if "set(PCSX2_TARGET_PROCESSOR "${CMAKE_SYSTEM_PROCESSOR}")" in text:
+if 'set(PCSX2_TARGET_PROCESSOR "${CMAKE_SYSTEM_PROCESSOR}")' in text:
     print("already applied: 0011-android-target-architecture.patch")
     raise SystemExit(0)
 
