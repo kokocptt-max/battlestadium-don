@@ -2,7 +2,7 @@ diff --git a/cmake/Pcsx2Utils.cmake b/cmake/Pcsx2Utils.cmake
 index 0000000..0000000 100644
 --- a/cmake/Pcsx2Utils.cmake
 +++ b/cmake/Pcsx2Utils.cmake
-@@ -14,6 +14,10 @@ function(detect_operating_system)
+@@ -16,6 +16,12 @@ function(detect_operating_system)
  	elseif(LINUX)
  		message(STATUS "Building for Linux.")
 +	elseif(ANDROID)
